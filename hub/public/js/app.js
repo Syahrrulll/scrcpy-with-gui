@@ -64,7 +64,7 @@ async function loadGlobalDevices() {
       select.value = selectedDeviceSerial;
     } else {
       selectedDeviceSerial = '';
-      select.innerHTML = '<option value="">No devices connected</option>';
+      select.innerHTML = '<option value="">Tidak ada device terhubung</option>';
     }
     
     await updateDeviceInfo();

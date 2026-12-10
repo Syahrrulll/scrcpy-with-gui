@@ -13,6 +13,7 @@
     'Memuat device…': 'Loading devices…',
     'Tidak ada device': 'No device',
     'Device terhubung': 'Device connected',
+    'Tidak ada device terhubung': 'No devices connected',
     'Merekam': 'Recording',
 
     // dashboard

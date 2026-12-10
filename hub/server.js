@@ -106,8 +106,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 // ── Helper: ADB ───────────────────────────────────────────────────────────────
 function adb(args, timeoutMs = 10000, serial = null) {
   return new Promise((resolve, reject) => {
-    execFile(ADB, adbArgv(args, serial), (err, stdout, stderr) => {
-      if (err && !stdout) return reject(stderr || err.message);
+    execFile(ADB, adbArgv(args, serial), { timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+      // a timeout or overflow leaves partial output: report it instead of using it
+      if (err && (!stdout || err.killed || err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')) return reject(stderr || err.message);
       resolve(stdout.trim());
     });
   });
@@ -581,7 +582,7 @@ app.post('/api/action/record/stop', async (req, res) => {
   await new Promise(r => setTimeout(r, 2000));
   try {
     const local = path.join(os.homedir(), 'Desktop', `recording_${ts}.mp4`);
-    await adb(['pull', remote, local], 30000, serial);
+    await adb(['pull', remote, local], 300000, serial);
     await adb(`shell rm "${remote}"`, 10000, serial);
     res.json({ success: true, path: local });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
@@ -597,9 +598,9 @@ app.post('/api/open-folder', (req, res) => {
   const target = typeof filePath === 'string' ? filePath.replace(/^%USERPROFILE%/i, os.homedir()) : '';
   if (!path.isAbsolute(target) || target.includes('"')) return res.status(400).json({ error: 'No path' });
   // Open folder and select the file (explorer.exe runs directly, never through cmd.exe)
-  execFile('explorer.exe', [`/select,"${target}"`], { windowsVerbatimArguments: true }, (err) => {
-    if (err) execFile('explorer.exe', [path.dirname(target)], () => {}); // fallback: just open folder
-  });
+  // explorer.exe exits with 1 even on success, so pick the form up front instead of retrying
+  if (fs.existsSync(target) && fs.statSync(target).isFile()) execFile('explorer.exe', [`/select,"${target}"`], { windowsVerbatimArguments: true }, () => {});
+  else execFile('explorer.exe', [fs.existsSync(target) ? target : path.dirname(target)], () => {});
   res.json({ success: true });
 });
 
@@ -716,7 +717,7 @@ app.post('/api/apps/:pkg/clear', async (req, res) => {
 app.post('/api/apps/install', async (req, res) => {
   const { apkPath, serial } = req.body;
   if (typeof apkPath !== 'string' || !apkPath) return res.status(400).json({ error: 'No APK path' });
-  try { const result = await adb(['install', '-r', apkPath], 30000, serial); res.json({ success: true, result }); }
+  try { const result = await adb(['install', '-r', apkPath], 300000, serial); res.json({ success: true, result }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
@@ -737,7 +738,7 @@ app.post('/api/files/pull', async (req, res) => {
   const { base, name, ext } = path.posix.parse(remotePath);
   let localPath = path.join(os.homedir(), 'Desktop', base);
   if (fs.existsSync(localPath)) localPath = path.join(os.homedir(), 'Desktop', `${name}_${Date.now()}${ext}`); // keep the existing file
-  try { await adb(['pull', remotePath, localPath], 30000, serial); res.json({ success: true, path: localPath }); }
+  try { await adb(['pull', remotePath, localPath], 600000, serial); res.json({ success: true, path: localPath }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
@@ -941,7 +942,12 @@ app.post('/api/scrcpy/start', async (req, res) => {
         scrcpyProcess.on('exit', () => restartPipeline('scrcpy'));
         scrcpyProcess.on('error', () => restartPipeline('scrcpy error'));
         ffmpegWebcamProcess.on('exit', () => restartPipeline('ffmpeg'));
-        ffmpegWebcamProcess.on('error', () => restartPipeline('ffmpeg error'));
+        ffmpegWebcamProcess.on('error', (e) => {
+          if (e.code !== 'ENOENT') return restartPipeline('ffmpeg error');
+          console.error('[WEBCAM] ffmpeg not found in PATH, stopping webcam');
+          global.stopWebcamStream?.();
+          global.stopWebcamStream = null;
+        });
       }
       
       startWebcamPipeline(); // Initial start
@@ -1020,6 +1026,7 @@ app.post('/api/scrcpy/start', async (req, res) => {
       
       res.json({ success: true, mode: 'webcam', pid: scrcpyProcess.pid, obs: obsStatus });
     } catch (e) {
+      if (global.stopWebcamStream) { global.stopWebcamStream(); global.stopWebcamStream = null; }
       if (scrcpyProcess) { scrcpyProcess.kill(); scrcpyProcess = null; }
       if (ffmpegWebcamProcess) { ffmpegWebcamProcess.kill(); ffmpegWebcamProcess = null; }
       res.status(503).json({ error: e.toString() });
