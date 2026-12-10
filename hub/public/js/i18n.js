@@ -149,6 +149,9 @@
     'Menghapus Driver Webcam...': 'Removing the webcam driver…',
     'Driver Webcam berhasil diinstal': 'Webcam driver installed',
     'Driver Webcam berhasil dihapus': 'Webcam driver removed',
+    'Gunakan OBS Automation jika OBS sudah terinstall. Atau gunakan OBS Driver untuk solusi standalone.': 'Use OBS Automation if OBS is installed. Or use the OBS Driver for a standalone setup.',
+    'OBS Virtual Camera driver harus terinstall terlebih dahulu. Klik "Install Driver" jika belum.': 'The OBS Virtual Camera driver must be installed first. Click "Install Driver" if it is not.',
+    'Mode preview only. Video hanya muncul di browser, tidak ada virtual camera untuk Zoom/Discord.': 'Preview only. Video shows in the browser only, with no virtual camera for Zoom/Discord.',
 
     // toolbox
     'Kecerahan, volume, APK, reboot dan tombol fisik HP': 'Brightness, volume, APKs, reboot and the phone\'s hardware keys',

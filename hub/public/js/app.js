@@ -21,7 +21,9 @@ document.querySelectorAll('.nav-item').forEach(item => {
 function toast(msg, type = 'info', duration = 3000) {
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = `<span>${msg}</span>`;
+  const span = document.createElement('span');
+  span.textContent = msg; // messages can carry device or server text, never HTML
+  el.appendChild(span);
   document.getElementById('toast-container').appendChild(el);
   setTimeout(() => { el.classList.add('removing'); setTimeout(() => el.remove(), 300); }, duration);
 }
@@ -325,7 +327,7 @@ async function toggleRecord() {
   const btn = document.getElementById('qa-record');
   if (!isRecording) {
     try {
-      await api('/api/action/record/start', 'POST');
+      await api('/api/action/record/start', 'POST', { serial: selectedDeviceSerial });
       isRecording = true;
       btn.innerHTML = '<i data-lucide="square"></i> Stop Rec';
       btn.classList.add('recording');
@@ -336,7 +338,7 @@ async function toggleRecord() {
   } else {
     try {
       toast('Menghentikan recording...', 'info');
-      const res = await api('/api/action/record/stop', 'POST');
+      const res = await api('/api/action/record/stop', 'POST', { serial: selectedDeviceSerial });
       isRecording = false;
       btn.innerHTML = '<i data-lucide="video"></i> Record';
       btn.classList.remove('recording');
@@ -351,14 +353,24 @@ async function toggleRecord() {
 function showFileToast(msg, filePath, folderPath) {
   const el = document.createElement('div');
   el.className = 'toast file';
-  el.innerHTML = `
-    <span>${msg}</span>
-    <div class="toast-actions">
-      <button class="app-action-btn" onclick="openFolder('${(folderPath||filePath).replace(/\\/g,'\\\\')}')">Buka folder</button>
-      <button class="app-action-btn" onclick="openFolder('${filePath.replace(/\\/g,'\\\\')}')">Buka file</button>
-    </div>`;
+  const span = document.createElement('span');
+  span.textContent = msg;
+  const actions = document.createElement('div');
+  actions.className = 'toast-actions';
+  actions.append(actionButton('Buka folder', () => openFolder(folderPath || filePath)),
+                 actionButton('Buka file', () => openFolder(filePath)));
+  el.append(span, actions);
   document.getElementById('toast-container').appendChild(el);
   setTimeout(() => { el.classList.add('removing'); setTimeout(() => el.remove(), 300); }, 8000);
+}
+
+// A button whose click calls a function: names and paths never pass through HTML or JS strings
+function actionButton(label, onClick, extraClass = '') {
+  const b = document.createElement('button');
+  b.className = `app-action-btn ${extraClass}`.trim();
+  b.textContent = label;
+  b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+  return b;
 }
 
 async function openFolder(filePath) {
@@ -383,14 +395,18 @@ async function loadSavedFiles() {
     const res = await api('/api/saved-files');
     if (!res.files || !res.files.length) { container.style.display = 'none'; return; }
     container.style.display = 'block';
-    list.innerHTML = res.files.map(f => {
-      return `<div class="saved-file-item">
-        <span class="saved-file-icon">${getFileIcon(f.name)}</span>
-        <span class="saved-file-name">${f.name}</span>
-        <span class="saved-file-size">${formatBytes(f.size)}</span>
-        <button class="app-action-btn" title="Buka di Explorer" onclick="openFolder('${f.path.replace(/\\/g,'\\\\')}')"><i data-lucide="folder-open"></i></button>
-      </div>`;
-    }).join('');
+    list.replaceChildren(...res.files.map(f => {
+      const row = document.createElement('div');
+      row.className = 'saved-file-item';
+      row.innerHTML = `<span class="saved-file-icon">${getFileIcon(f.name)}</span><span class="saved-file-name"></span><span class="saved-file-size"></span>`;
+      row.querySelector('.saved-file-name').textContent = f.name;
+      row.querySelector('.saved-file-size').textContent = formatBytes(f.size);
+      const open = actionButton('', () => openFolder(f.path));
+      open.title = 'Buka di Explorer';
+      open.innerHTML = '<i data-lucide="folder-open"></i>';
+      row.appendChild(open);
+      return row;
+    }));
     lucide.createIcons();
   } catch { container.style.display = 'none'; }
 }
@@ -514,16 +530,16 @@ function refreshApps() { loadApps(currentAppType); }
 async function uninstallApp(pkg) {
   if (!confirm(`Uninstall ${pkg}?`)) return;
   toast(`Uninstalling ${pkg}...`, 'info');
-  try { await api(`/api/apps/${encodeURIComponent(pkg)}/uninstall`, 'POST'); toast(`${pkg} diuninstall`, 'success'); refreshApps(); }
+  try { await api(`/api/apps/${encodeURIComponent(pkg)}/uninstall`, 'POST', { serial: selectedDeviceSerial }); toast(`${pkg} diuninstall`, 'success'); refreshApps(); }
   catch (e) { toast(`Gagal: ${e.message}`, 'error'); }
 }
 async function forceStop(pkg) {
-  try { await api(`/api/apps/${encodeURIComponent(pkg)}/force-stop`, 'POST'); toast(`⏹ Force stopped: ${pkg}`, 'success', 2000); }
+  try { await api(`/api/apps/${encodeURIComponent(pkg)}/force-stop`, 'POST', { serial: selectedDeviceSerial }); toast(`⏹ Force stopped: ${pkg}`, 'success', 2000); }
   catch (e) { toast('Gagal: ' + e.message, 'error'); }
 }
 async function clearData(pkg) {
   if (!confirm(`Clear data ${pkg}?`)) return;
-  try { await api(`/api/apps/${encodeURIComponent(pkg)}/clear`, 'POST'); toast(`Data cleared: ${pkg}`, 'success'); }
+  try { await api(`/api/apps/${encodeURIComponent(pkg)}/clear`, 'POST', { serial: selectedDeviceSerial }); toast(`Data cleared: ${pkg}`, 'success'); }
   catch (e) { toast('Gagal: ' + e.message, 'error'); }
 }
 
@@ -554,19 +570,20 @@ async function loadFiles(path) {
   try {
     const res = await api(`/api/files?path=${encodeURIComponent(path)}&serial=${selectedDeviceSerial || ''}`);
     if (!res.entries.length) { list.innerHTML = '<div class="empty-state">Folder kosong</div>'; return; }
-    list.innerHTML = res.entries.map(entry => {
-      const icon = entry.isDir ? `<i data-lucide="folder"></i>` : getFileIcon(entry.name);
-      const sizeStr = entry.isDir ? '' : formatBytes(entry.size);
-      return `<div class="file-item" onclick="${entry.isDir ? `navigateTo('${path}/${entry.name}')` : ''}">
-        <div class="file-icon ${entry.isDir ? 'dir' : 'file'}">${icon}</div>
-        <div class="file-name">${entry.name}</div>
-        <div class="file-meta">${sizeStr}</div>
-        <div class="file-actions">
-          ${!entry.isDir ? `<button class="app-action-btn" onclick="event.stopPropagation();pullFile('${path}/${entry.name}')">Download</button>` : ''}
-          <button class="app-action-btn danger" onclick="event.stopPropagation();deleteFile('${path}/${entry.name}','${entry.name}')">Delete</button>
-        </div>
-      </div>`;
-    }).join('');
+    list.replaceChildren(...res.entries.map(entry => {
+      const full = `${path.replace(/\/+$/, '')}/${entry.name}`;
+      const row = document.createElement('div');
+      row.className = 'file-item';
+      row.innerHTML = `<div class="file-icon ${entry.isDir ? 'dir' : 'file'}">${entry.isDir ? '<i data-lucide="folder"></i>' : getFileIcon(entry.name)}</div>
+        <div class="file-name"></div><div class="file-meta"></div><div class="file-actions"></div>`;
+      row.querySelector('.file-name').textContent = entry.name;
+      row.querySelector('.file-meta').textContent = entry.isDir ? '' : formatBytes(entry.size);
+      if (entry.isDir) row.addEventListener('click', () => navigateTo(full));
+      const actions = row.querySelector('.file-actions');
+      if (!entry.isDir) actions.appendChild(actionButton('Download', () => pullFile(full)));
+      actions.appendChild(actionButton('Delete', () => deleteFile(full, entry.name), 'danger'));
+      return row;
+    }));
     lucide.createIcons();
   } catch (e) { list.innerHTML = `<div class="empty-state error">Gagal: ${e.message}</div>`; }
 }
@@ -996,10 +1013,7 @@ function updateVCamMethod() {
   };
   const hintEl = document.getElementById('vcam-method-hint');
   if (hintEl) hintEl.textContent = hints[method] || '';
-  
-  // Save to backend
-  api('/api/vcam/method', 'POST', { method }).catch(e => console.error('[VCAM] Failed to set method:', e));
-}
+  }
 
 function loadVCamMethod() {
   const saved = localStorage.getItem('vcam-method') || 'obs-automation';
