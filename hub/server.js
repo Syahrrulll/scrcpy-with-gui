@@ -18,7 +18,7 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
-const PORT = 3000;
+const PORT = 3006;
 const ADB = path.join(__dirname, '..', 'adb.exe').replace(/\\/g, '/');
 const SCRCPY = path.join(__dirname, '..', 'scrcpy.exe').replace(/\\/g, '/');
 let webcamClients = [];
@@ -38,7 +38,7 @@ function loadOBSConfig() {
       password: '',
       sceneName: 'ScrcpyHub Webcam',
       sourceName: 'ScrcpyHub Stream',
-      sourceUrl: 'http://localhost:3000/api/webcam/preview.mjpg'
+      sourceUrl: `http://localhost:${PORT}/api/webcam/preview.mjpg`
     };
   }
 }

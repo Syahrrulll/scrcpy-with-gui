@@ -8,6 +8,6 @@ echo  ========================================
 echo.
 echo  Starting server...
 cd /d "%~dp0hub"
-start "" "http://localhost:3000"
+start "" "http://localhost:3006"
 node server.js
 pause
