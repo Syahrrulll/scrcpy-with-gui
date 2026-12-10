@@ -1,0 +1,46 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { execFileSync } = require('node:child_process');
+const { shQuote, adbArgv, isAllowedHost, isAllowedOrigin, SERIAL, PACKAGE } = require('../safety');
+
+test('adbArgv keeps request values as single arguments', () => {
+  assert.deepStrictEqual(adbArgv(['pull', '/sdcard/a b&c.png', 'C:\\x y.png'], 'R58M'), ['-s', 'R58M', 'pull', '/sdcard/a b&c.png', 'C:\\x y.png']);
+  assert.deepStrictEqual(adbArgv('shell dumpsys battery | grep "USB powered"'), ['shell', 'dumpsys battery | grep "USB powered"']);
+  assert.deepStrictEqual(adbArgv('tcpip 5555', '192.168.1.5:5555'), ['-s', '192.168.1.5:5555', 'tcpip', '5555']);
+});
+
+test('adbArgv refuses a serial that could carry a command', () => {
+  for (const bad of ['x&calc', 'x" & calc', 'a b', 'x|y', '-s']) {
+    assert.throws(() => adbArgv('devices', bad), /Invalid device serial/, bad);
+  }
+  assert.ok(SERIAL.test('emulator-5554') && SERIAL.test('R58M12ABC'));
+});
+
+test('package names allow real packages only', () => {
+  assert.ok(PACKAGE.test('com.whatsapp') && PACKAGE.test('id.dana_2'));
+  for (const bad of ['x&calc', 'com.a;reboot', '../x', '.x', '']) assert.ok(!PACKAGE.test(bad), bad);
+});
+
+test('shQuote gives the phone shell back the exact text', { skip: require('node:child_process').spawnSync('sh', ['-c', 'true']).status !== 0 && 'needs a POSIX sh' }, () => {
+  for (const v of ["Mom's photos", '$(reboot)', '"; rm -rf /sdcard; "', 'a`id`b', 'plain']) {
+    assert.strictEqual(execFileSync('sh', ['-c', `printf %s ${shQuote(v)}`]).toString(), v);
+  }
+});
+
+test('shQuote output has no unquoted shell syntax', () => {
+  assert.strictEqual(shQuote("it's"), `'it'\\''s'`);
+  assert.strictEqual(shQuote('$(reboot)'), `'$(reboot)'`);
+});
+
+test('only this PC and the hub page may call the API', () => {
+  assert.ok(isAllowedHost('localhost:3006', 3006));
+  assert.ok(isAllowedHost('127.0.0.1:3006', 3006));
+  assert.ok(!isAllowedHost('evil.example:3006', 3006));   // DNS rebinding
+  assert.ok(!isAllowedHost('192.168.1.20:3006', 3006));
+  assert.ok(!isAllowedHost(undefined, 3006));
+  assert.ok(isAllowedOrigin(undefined, 3006));            // address bar, OBS, curl
+  assert.ok(isAllowedOrigin('http://localhost:3006', 3006));
+  assert.ok(!isAllowedOrigin('https://evil.example', 3006));
+  assert.ok(!isAllowedOrigin('null', 3006));              // sandboxed iframe, file://
+  assert.ok(!isAllowedOrigin('http://localhost:4000', 3006));
+});

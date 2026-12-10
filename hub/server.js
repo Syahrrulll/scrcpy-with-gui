@@ -1,5 +1,5 @@
 const express = require('express');
-const { exec, spawn, execSync } = require('child_process');
+const { exec, execFile, spawn, execSync } = require('child_process');
 const path = require('path');
 const { shell } = process.platform === 'win32' ? { shell: 'cmd.exe' } : { shell: '/bin/sh' };
 const os = require('os');
@@ -13,10 +13,15 @@ const http = require('http');
 const WebSocket = require('ws');
 const OBSWebSocket = require('obs-websocket-js').default;
 const virtualcamManager = require('./virtualcam-manager');
+const { SERIAL, PACKAGE, KEYCODE, HOST, shQuote, adbArgv, isAllowedHost, isAllowedOrigin } = require('./safety');
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({
+  server,
+  // Other websites may not open the phone shell or logcat
+  verifyClient: ({ origin, req }) => isAllowedHost(req.headers.host, PORT) && isAllowedOrigin(origin, PORT)
+});
 
 const PORT = 3006;
 const ADB = path.join(__dirname, '..', 'adb.exe').replace(/\\/g, '/');
@@ -82,7 +87,13 @@ async function launchOBS() {
   });
 }
 
+// Only pages served by this hub may call it (see safety.js)
+app.use((req, res, next) => {
+  if (isAllowedHost(req.headers.host, PORT) && isAllowedOrigin(req.headers.origin, PORT)) return next();
+  res.status(403).json({ error: 'Forbidden' });
+});
 app.use(express.json());
+app.use((req, res, next) => { req.body ??= {}; next(); }); // Express 5 leaves it undefined without a JSON body
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ── Favicon ───────────────────────────────────────────────────────────────────
@@ -94,8 +105,7 @@ app.get('/favicon.ico', (req, res) => {
 // ── Helper: ADB ───────────────────────────────────────────────────────────────
 function adb(args, timeoutMs = 10000, serial = null) {
   return new Promise((resolve, reject) => {
-    const cmd = serial ? `"${ADB}" -s ${serial} ${args}` : `"${ADB}" ${args}`;
-    exec(cmd, (err, stdout, stderr) => {
+    execFile(ADB, adbArgv(args, serial), (err, stdout, stderr) => {
       if (err && !stdout) return reject(stderr || err.message);
       resolve(stdout.trim());
     });
@@ -129,13 +139,10 @@ app.get('/api/device/cameras', async (req, res) => {
   try {
     const serial = req.query.serial || null;
     if (!serial) return res.status(400).json({ error: 'No device selected', cameras: [] });
+    if (!SERIAL.test(serial)) return res.status(400).json({ error: 'Invalid device serial', cameras: [] });
     // Use scrcpy --list-cameras to get available cameras
-    const scrcpyCmd = serial 
-      ? `"${SCRCPY}" --serial ${serial} --list-cameras`
-      : `"${SCRCPY}" --list-cameras`;
-      
     const raw = await new Promise((resolve) => {
-      exec(scrcpyCmd, (err, stdout, stderr) => {
+      execFile(SCRCPY, ['--serial', serial, '--list-cameras'], (err, stdout, stderr) => {
         resolve((stdout || '') + '\n' + (stderr || ''));
       });
     });
@@ -389,7 +396,7 @@ app.post('/api/action/screenshot', async (req, res) => {
     const desktopPath = path.join(os.homedir(), 'Desktop');
     const local = path.join(desktopPath, `screenshot_${ts}.png`);
     await adb(`shell screencap -p ${remote}`, 10000, serial);
-    await adb(`pull ${remote} "${local}"`, 10000, serial);
+    await adb(['pull', remote, local], 10000, serial);
     await adb(`shell rm ${remote}`, 10000, serial);
     res.json({ success: true, path: local, folder: desktopPath, filename: `screenshot_${ts}.png` });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
@@ -397,7 +404,8 @@ app.post('/api/action/screenshot', async (req, res) => {
 
 app.post('/api/action/brightness', async (req, res) => {
   const serial = req.body.serial || null;
-  const value = req.body.value || 128;
+  const value = req.body.value ?? 128;
+  if (!Number.isInteger(value) || value < 0 || value > 255) return res.status(400).json({ error: 'Brightness must be 0-255' });
   try {
     await adb(`shell settings put system screen_brightness ${value}`, 10000, serial);
     res.json({ success: true, brightness: value });
@@ -406,8 +414,9 @@ app.post('/api/action/brightness', async (req, res) => {
 
 app.post('/api/action/volume', async (req, res) => {
   const serial = req.body.serial || null;
-  const stream = req.body.stream || 'music';
-  const value = req.body.value || 10;
+  const stream = req.body.stream ?? 3;
+  const value = req.body.value ?? 10;
+  if (![stream, value].every(n => Number.isInteger(n) && n >= 0 && n <= 100)) return res.status(400).json({ error: 'Invalid stream or volume' });
   try {
     await adb(`shell media volume --stream ${stream} --set ${value}`, 10000, serial);
     res.json({ success: true, stream, volume: value });
@@ -559,6 +568,7 @@ app.post('/api/action/max-brightness', async (req, res) => {
 app.post('/api/action/reboot', async (req, res) => {
   const { mode } = req.body;
   const serial = req.body.serial || req.query.serial || null;
+  if (!['normal', 'recovery', 'bootloader', 'fastboot', 'sideload'].includes(mode)) return res.status(400).json({ error: 'Invalid reboot mode' });
   try {
     if (mode === 'normal') await adb('reboot', 10000, serial);
     else await adb(`reboot ${mode}`, 10000, serial);
@@ -569,6 +579,7 @@ app.post('/api/action/reboot', async (req, res) => {
 app.post('/api/action/keyevent', async (req, res) => {
   const { key } = req.body;
   const serial = req.body.serial || req.query.serial || null;
+  if (!KEYCODE.test(String(key))) return res.status(400).json({ error: 'Invalid key' });
   try { await adb(`shell input keyevent ${key}`, 10000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
@@ -588,8 +599,8 @@ app.post('/api/action/volume', async (req, res) => {
 app.post('/api/action/text', async (req, res) => {
   const { text } = req.body;
   try {
-    const escaped = text.replace(/ /g, '%s').replace(/'/g, "\\'");
-    await adb(`shell input text "${escaped}"`);
+    if (typeof text !== 'string' || !text) return res.status(400).json({ error: 'No text' });
+    await adb(`shell input text ${shQuote(text.replace(/ /g, '%s'))}`);
     res.json({ success: true });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
@@ -614,7 +625,7 @@ app.post('/api/action/record/stop', async (req, res) => {
   await new Promise(r => setTimeout(r, 2000));
   try {
     const local = path.join(os.homedir(), 'Desktop', `recording_${ts}.mp4`);
-    await adb(`pull "${remote}" "${local}"`);
+    await adb(['pull', remote, local]);
     await adb(`shell rm "${remote}"`);
     res.json({ success: true, path: local });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
@@ -627,10 +638,11 @@ app.get('/api/action/record/status', (req, res) => {
 // ── Open Folder in Windows Explorer ──────────────────────────────────────────
 app.post('/api/open-folder', (req, res) => {
   const { filePath } = req.body;
-  if (!filePath) return res.status(400).json({ error: 'No path' });
-  // Open folder and select the file
-  exec(`explorer.exe /select,"${filePath}"`, (err) => {
-    if (err) exec(`explorer.exe "${path.dirname(filePath)}"`); // fallback: just open folder
+  const target = typeof filePath === 'string' ? filePath.replace(/^%USERPROFILE%/i, os.homedir()) : '';
+  if (!path.isAbsolute(target) || target.includes('"')) return res.status(400).json({ error: 'No path' });
+  // Open folder and select the file (explorer.exe runs directly, never through cmd.exe)
+  execFile('explorer.exe', [`/select,"${target}"`], { windowsVerbatimArguments: true }, (err) => {
+    if (err) execFile('explorer.exe', [path.dirname(target)], () => {}); // fallback: just open folder
   });
   res.json({ success: true });
 });
@@ -726,25 +738,29 @@ app.get('/api/apps', async (req, res) => {
 
 app.post('/api/apps/:pkg/uninstall', async (req, res) => {
   const serial = req.body.serial || req.query.serial || null;
-  try { await adb(`uninstall ${req.params.pkg}`, 20000, serial); res.json({ success: true }); }
+  if (!PACKAGE.test(req.params.pkg)) return res.status(400).json({ error: 'Invalid package name' });
+  try { await adb(['uninstall', req.params.pkg], 20000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.post('/api/apps/:pkg/force-stop', async (req, res) => {
   const serial = req.body.serial || req.query.serial || null;
+  if (!PACKAGE.test(req.params.pkg)) return res.status(400).json({ error: 'Invalid package name' });
   try { await adb(`shell am force-stop ${req.params.pkg}`, 10000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.post('/api/apps/:pkg/clear', async (req, res) => {
   const serial = req.body.serial || req.query.serial || null;
+  if (!PACKAGE.test(req.params.pkg)) return res.status(400).json({ error: 'Invalid package name' });
   try { await adb(`shell pm clear ${req.params.pkg}`, 10000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.post('/api/apps/install', async (req, res) => {
   const { apkPath, serial } = req.body;
-  try { const result = await adb(`install -r "${apkPath}"`, 30000, serial); res.json({ success: true, result }); }
+  if (typeof apkPath !== 'string' || !apkPath) return res.status(400).json({ error: 'No APK path' });
+  try { const result = await adb(['install', '-r', apkPath], 30000, serial); res.json({ success: true, result }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
@@ -753,7 +769,7 @@ app.get('/api/files', async (req, res) => {
   const dir = req.query.path || '/sdcard';
   const serial = req.query.serial || null;
   try {
-    const raw = await adb(`shell ls -la "${dir}" 2>/dev/null`, 15000, serial);
+    const raw = await adb(`shell ls -la ${shQuote(dir)} 2>/dev/null`, 15000, serial);
     const entries = raw.split('\n').filter(l => l.trim() && !l.startsWith('total')).map(line => {
       const parts = line.trim().split(/\s+/);
       if (parts.length < 8) return null;
@@ -774,15 +790,17 @@ app.get('/api/files', async (req, res) => {
 
 app.post('/api/files/pull', async (req, res) => {
   const { remotePath, serial } = req.body;
+  if (typeof remotePath !== 'string' || !remotePath) return res.status(400).json({ error: 'No path' });
   const filename = path.basename(remotePath);
   const localPath = path.join(os.homedir(), 'Desktop', filename);
-  try { await adb(`pull "${remotePath}" "${localPath}"`, 30000, serial); res.json({ success: true, path: localPath }); }
+  try { await adb(['pull', remotePath, localPath], 30000, serial); res.json({ success: true, path: localPath }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.delete('/api/files/delete', async (req, res) => {
   const { remotePath, serial } = req.body;
-  try { await adb(`shell rm -rf "${remotePath}"`, 10000, serial); res.json({ success: true }); }
+  if (typeof remotePath !== 'string' || !remotePath) return res.status(400).json({ error: 'No path' });
+  try { await adb(`shell rm -rf ${shQuote(remotePath)}`, 10000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
@@ -799,16 +817,20 @@ app.post('/api/wireless/enable', async (req, res) => {
 });
 
 app.post('/api/wireless/connect', async (req, res) => {
-  const { ip, port } = req.body;
+  const { ip } = req.body;
+  const port = Number(req.body.port || 5555);
+  if (!HOST.test(String(ip)) || !Number.isInteger(port) || port < 1 || port > 65535) return res.status(400).json({ error: 'Invalid IP or port' });
   try {
-    const result = await adb(`connect ${ip}:${port||5555}`, 15000);
+    const result = await adb(['connect', `${ip}:${port}`], 15000);
     res.json({ success: result.includes('connected'), result });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.post('/api/wireless/disconnect', async (req, res) => {
-  const { ip, port } = req.body;
-  try { const r = await adb(`disconnect ${ip}:${port||5555}`); res.json({ success: true, result: r }); }
+  const { ip } = req.body;
+  const port = Number(req.body.port || 5555);
+  if (!HOST.test(String(ip)) || !Number.isInteger(port) || port < 1 || port > 65535) return res.status(400).json({ error: 'Invalid IP or port' });
+  try { const r = await adb(['disconnect', `${ip}:${port}`]); res.json({ success: true, result: r }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
@@ -825,6 +847,7 @@ app.post('/api/scrcpy/start', async (req, res) => {
   if (ffmpegWebcamProcess) { try { ffmpegWebcamProcess.kill(); } catch {} ffmpegWebcamProcess = null; }
   
   const opts = req.body;
+  if (opts.deviceSerial && !SERIAL.test(opts.deviceSerial)) return res.status(400).json({ error: 'Invalid device serial' });
   const args = [];
   
   // Base config (skip for camera mode since it uses different sizing args)
@@ -841,9 +864,8 @@ app.post('/api/scrcpy/start', async (req, res) => {
     // Phase 1.2: Camera detection and fallback logic
     let cameraId = opts.cameraId !== undefined ? opts.cameraId : 0;
     try {
-      const cameraListCmd = `${SCRCPY} --video-source=camera --serial=${opts.deviceSerial || ''} --list-cameras 2>&1`;
       const cameraList = await new Promise((resolve, reject) => {
-        exec(cameraListCmd, { timeout: 5000 }, (err, stdout, stderr) => {
+        execFile(SCRCPY, ['--video-source=camera', `--serial=${opts.deviceSerial || ''}`, '--list-cameras'], { timeout: 5000 }, (err, stdout, stderr) => {
           if (err && !stdout && !stderr) return reject(err);
           resolve(stdout + stderr);
         });
@@ -1599,6 +1621,6 @@ setInterval(async () => {
   }
 }, 3000);
 
-server.listen(PORT, () => {
+server.listen(PORT, '127.0.0.1', () => { // this PC only, not the whole network
   console.log(`\n⚡ ScrcpyHub v2.0 berjalan di http://localhost:${PORT}\n`);
 });
