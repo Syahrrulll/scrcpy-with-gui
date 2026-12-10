@@ -1,0 +1,10 @@
+# dependencies: ScrcpyHub.bat runs npm install when missing
+hub/node_modules/
+
+# personal settings, written by the hub
+hub/settings.json
+
+# stray test output
+/-
+/hub/-
+*.bin
