@@ -19,10 +19,9 @@ document.querySelectorAll('.nav-item').forEach(item => {
 
 /* ── Toast ──────────────────────────────────────────────────────────────── */
 function toast(msg, type = 'info', duration = 3000) {
-  const icons = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' };
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${msg}</span>`;
+  el.innerHTML = `<span>${msg}</span>`;
   document.getElementById('toast-container').appendChild(el);
   setTimeout(() => { el.classList.add('removing'); setTimeout(() => el.remove(), 300); }, duration);
 }
@@ -53,7 +52,7 @@ async function loadGlobalDevices() {
       data.devices.forEach(d => {
         const opt = document.createElement('option');
         opt.value = d.serial;
-        opt.textContent = `📱 ${d.serial}`;
+        opt.textContent = `${d.serial}`;
         select.appendChild(opt);
       });
       
@@ -63,7 +62,7 @@ async function loadGlobalDevices() {
       select.value = selectedDeviceSerial;
     } else {
       selectedDeviceSerial = '';
-      select.innerHTML = '<option value="">⚠️ No devices connected</option>';
+      select.innerHTML = '<option value="">No devices connected</option>';
     }
     
     await updateDeviceInfo();
@@ -127,7 +126,7 @@ function initWS() {
     if (data.type === 'battery') updateBatteryBadge(data.level, data.charging, data.recording);
     if (data.type === 'output' && termActive) appendTerm(data.data, 'output');
     if (data.type === 'error' && termActive) appendTerm(data.data, 'error');
-    if (data.type === 'ready') { appendTerm('✓ ADB Shell siap. Ketik perintah di bawah.\n', 'info'); termActive = true; document.getElementById('term-connect-btn').textContent = 'Disconnect'; }
+    if (data.type === 'ready') { appendTerm('ADB Shell siap. Ketik perintah di bawah.\n', 'info'); termActive = true; document.getElementById('term-connect-btn').textContent = 'Disconnect'; }
     if (data.type === 'closed') { appendTerm('— Session ditutup\n', 'info'); termActive = false; termStarted = false; document.getElementById('term-connect-btn').textContent = 'Connect'; }
     if (data.type === 'logcat') appendLogcat(data.data);
     if (data.type === 'logcat_ready') { document.getElementById('logcat-status').textContent = '● Live'; document.getElementById('logcat-status').style.color = 'var(--green)'; }
@@ -145,6 +144,7 @@ function updateDeviceStatus(connected) {
     if (model.textContent === 'Tidak ada device') { model.textContent = 'Device terhubung'; loadDashboard(); }
   } else {
     dot.classList.remove('connected');
+    document.getElementById('device-card')?.classList.add('offline');
     model.textContent = 'Tidak ada device';
     document.getElementById('sidebar-battery').textContent = '—';
   }
@@ -152,7 +152,7 @@ function updateDeviceStatus(connected) {
 
 function updateBatteryBadge(level, charging, recording) {
   const el = document.getElementById('sidebar-battery');
-  el.textContent = `🔋 ${level}%${charging ? ' ⚡' : ''}`;
+  el.textContent = `${level}%${charging ? ' · mengisi' : ''}`;
   document.getElementById('rec-indicator').style.display = recording ? 'block' : 'none';
 }
 
@@ -164,14 +164,17 @@ async function loadDashboard() {
 
     document.getElementById('dash-model').textContent = `${data.brand} ${data.model}`;
     document.getElementById('dash-sub').textContent = `Android ${data.android} (SDK ${data.sdk})${data.ip ? ' · IP: ' + data.ip : ''}`;
-    document.getElementById('dash-uptime').textContent = data.uptime ? `⏱ Uptime: ${data.uptime}` : '';
+    document.getElementById('dash-uptime').textContent = data.uptime ? `Uptime: ${data.uptime}` : '';
     document.getElementById('sidebar-model').textContent = data.model;
 
     const batt = data.battery;
     const battEl = document.getElementById('dash-battery');
     const battLabel = document.getElementById('dash-battery-label');
     battEl.textContent = `${batt}%`;
-    battLabel.textContent = data.isCharging ? '⚡ Charging' : '🔋 Baterai';
+    const card = document.getElementById('device-card');
+    card.classList.remove('offline');
+    card.style.setProperty('--batt', Math.max(0, Math.min(100, Number(batt) || 0)) + '%');
+    battLabel.textContent = data.isCharging ? 'Baterai · mengisi' : 'Baterai';
     battEl.className = 'stat-value battery-value' + (batt < 20 ? ' low' : batt < 50 ? ' mid' : '');
 
     document.getElementById('dash-ram').textContent = `${data.ram.pct}%`;
@@ -260,17 +263,17 @@ async function quickAction(action) {
     const res = await map[action]();
     if (action === 'screenshot' && res.success) {
       // Toast interaktif dengan tombol buka folder
-      showFileToast(`📸 Screenshot: ${res.filename}`, res.path, res.folder);
+      showFileToast(`Screenshot: ${res.filename}`, res.path, res.folder);
       loadSavedFiles(); // refresh panel saved files
     }
-    else if (res.success) toast(res.message || 'Berhasil!', 'success', 2000);
+    else if (res.success) toast(res.message || 'Berhasil', 'success', 2000);
   } catch (e) { toast('Device tidak terhubung: ' + e.message, 'error'); }
 }
 
 async function sendText() {
   const text = document.getElementById('quick-text-input').value;
   if (!text) return;
-  try { await api('/api/action/text', 'POST', { text, serial: selectedDeviceSerial }); toast('Teks terkirim ke HP!', 'success'); document.getElementById('quick-text-input').value = ''; }
+  try { await api('/api/action/text', 'POST', { text, serial: selectedDeviceSerial }); toast('Teks terkirim ke HP', 'success'); document.getElementById('quick-text-input').value = ''; }
   catch (e) { toast('Gagal kirim teks: ' + e.message, 'error'); }
 }
 
@@ -286,33 +289,33 @@ async function rebootDevice(mode) {
 }
 
 async function setBrightness(val) {
-  try { await api('/api/action/brightness', 'POST', { value: parseInt(val), serial: selectedDeviceSerial }); toast(`☀️ Brightness: ${val}`, 'success', 1000); }
+  try { await api('/api/action/brightness', 'POST', { value: parseInt(val), serial: selectedDeviceSerial }); toast(`Brightness: ${val}`, 'success', 1000); }
   catch { toast('Gagal set brightness', 'error'); }
 }
 
 async function setVolume(stream, val) {
-  try { await api('/api/action/volume', 'POST', { stream, value: parseInt(val), serial: selectedDeviceSerial }); toast(`🔊 Volume: ${val}`, 'info', 1000); }
+  try { await api('/api/action/volume', 'POST', { stream, value: parseInt(val), serial: selectedDeviceSerial }); toast(`Volume: ${val}`, 'info', 1000); }
   catch { toast('Gagal set volume', 'error'); }
 }
 
 async function toggleFlashlight() {
   try { 
     await api('/api/action/flashlight', 'POST', { serial: selectedDeviceSerial }); 
-    toast('🔦 Flashlight toggled', 'success', 1000); 
+    toast('Flashlight toggled', 'success', 1000); 
   } catch (e) { toast('Gagal toggle flashlight: ' + e.message, 'error'); }
 }
 
 async function toggleHotspot() {
   try { 
     const res = await api('/api/action/hotspot', 'POST', { serial: selectedDeviceSerial }); 
-    toast(`📡 Hotspot ${res.state === 'on' ? 'aktif' : 'nonaktif'}`, 'success', 2000); 
+    toast(`Hotspot ${res.state === 'on' ? 'aktif' : 'nonaktif'}`, 'success', 2000); 
   } catch (e) { toast('Gagal toggle hotspot: ' + e.message, 'error'); }
 }
 
 async function forceRotate() {
   try { 
     const res = await api('/api/action/force-rotate', 'POST', { serial: selectedDeviceSerial }); 
-    toast(`🔄 ${res.message || 'Screen rotated'}`, 'success', 1000); 
+    toast(`${res.message || 'Screen rotated'}`, 'success', 1000); 
   } catch (e) { toast('Gagal rotate: ' + e.message, 'error'); }
 }
 
@@ -325,10 +328,9 @@ async function toggleRecord() {
       await api('/api/action/record/start', 'POST');
       isRecording = true;
       btn.innerHTML = '<i data-lucide="square"></i> Stop Rec';
-      btn.style.color = 'var(--red)';
-      btn.style.borderColor = 'rgba(239,68,68,0.4)';
+      btn.classList.add('recording');
       document.getElementById('rec-indicator').style.display = 'block';
-      toast('🔴 Recording dimulai!', 'info');
+      toast('Recording dimulai', 'info');
       lucide.createIcons();
     } catch (e) { toast('Gagal mulai recording: ' + e.message, 'error'); }
   } else {
@@ -337,10 +339,9 @@ async function toggleRecord() {
       const res = await api('/api/action/record/stop', 'POST');
       isRecording = false;
       btn.innerHTML = '<i data-lucide="video"></i> Record';
-      btn.style.color = '';
-      btn.style.borderColor = '';
+      btn.classList.remove('recording');
       document.getElementById('rec-indicator').style.display = 'none';
-      if (res.success) { showFileToast(`🎬 Video: ${res.path.split('\\').pop()}`, res.path, null); loadSavedFiles(); }
+      if (res.success) { showFileToast(`Video: ${res.path.split('\\').pop()}`, res.path, null); loadSavedFiles(); }
       lucide.createIcons();
     } catch (e) { toast('Gagal stop recording: ' + e.message, 'error'); }
   }
@@ -349,19 +350,12 @@ async function toggleRecord() {
 /* ── Open Folder ─────────────────────────────────────────────────────────── */
 function showFileToast(msg, filePath, folderPath) {
   const el = document.createElement('div');
-  el.className = 'toast success';
-  el.style.cssText = 'flex-direction:column;align-items:flex-start;gap:8px;min-width:280px';
+  el.className = 'toast file';
   el.innerHTML = `
-    <div style="display:flex;gap:8px;align-items:center"><span>✅</span><span>${msg}</span></div>
-    <div style="display:flex;gap:6px">
-      <button onclick="openFolder('${(folderPath||filePath).replace(/\\/g,'\\\\')}')"
-        style="background:rgba(255,255,255,0.15);border:none;color:#fff;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">
-        📂 Buka Folder
-      </button>
-      <button onclick="openFolder('${filePath.replace(/\\/g,'\\\\')}')"
-        style="background:rgba(255,255,255,0.1);border:none;color:#fff;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">
-        🖼 Buka File
-      </button>
+    <span>${msg}</span>
+    <div class="toast-actions">
+      <button class="app-action-btn" onclick="openFolder('${(folderPath||filePath).replace(/\\/g,'\\\\')}')">Buka folder</button>
+      <button class="app-action-btn" onclick="openFolder('${filePath.replace(/\\/g,'\\\\')}')">Buka file</button>
     </div>`;
   document.getElementById('toast-container').appendChild(el);
   setTimeout(() => { el.classList.add('removing'); setTimeout(() => el.remove(), 300); }, 8000);
@@ -389,14 +383,12 @@ async function loadSavedFiles() {
     const res = await api('/api/saved-files');
     if (!res.files || !res.files.length) { container.style.display = 'none'; return; }
     container.style.display = 'block';
-    const icons = { png:'🖼️', jpg:'🖼️', mp4:'🎬', mp3:'🎵', apk:'📦' };
     list.innerHTML = res.files.map(f => {
-      const ext = f.name.split('.').pop().toLowerCase();
       return `<div class="saved-file-item">
-        <span class="saved-file-icon">${icons[ext]||'📄'}</span>
+        <span class="saved-file-icon">${getFileIcon(f.name)}</span>
         <span class="saved-file-name">${f.name}</span>
         <span class="saved-file-size">${formatBytes(f.size)}</span>
-        <button class="app-action-btn" onclick="openFolder('${f.path.replace(/\\/g,'\\\\')}')">📂</button>
+        <button class="app-action-btn" title="Buka di Explorer" onclick="openFolder('${f.path.replace(/\\/g,'\\\\')}')"><i data-lucide="folder-open"></i></button>
       </div>`;
     }).join('');
     lucide.createIcons();
@@ -405,13 +397,13 @@ async function loadSavedFiles() {
 
 /* ── Fix Center ─────────────────────────────────────────────────────────── */
 async function applyFix(name, label) {
-  toast(`⚙️ Menerapkan: ${label}...`, 'info', 2000);
+  toast(`Menerapkan: ${label}...`, 'info', 2000);
   try {
     await api(`/api/fix/${name}`, 'POST', { serial: selectedDeviceSerial });
-    toast(`✅ ${label} berhasil!`, 'success', 4000);
+    toast(`${label} berhasil`, 'success', 4000);
     // Reload dashboard to update setting states
     loadDashboard();
-  } catch (e) { toast(`❌ Gagal: ${e.message}`, 'error'); }
+  } catch (e) { toast(`Gagal: ${e.message}`, 'error'); }
 }
 
 async function toggleFix(feature) {
@@ -439,14 +431,14 @@ async function toggleFix(feature) {
   };
   
   const action = map[feature];
-  toast(`⚙️ Mengubah status ${card.querySelector('.fix-title').textContent}...`, 'info', 1500);
+  toast(`Mengubah status ${card.querySelector('.fix-title').textContent}...`, 'info', 1500);
   
   try {
     await api(`/api/fix/${action}`, 'POST', { serial: selectedDeviceSerial });
     card.classList.toggle('active', !isActive);
-    toast('✅ Berhasil diubah!', 'success', 2000);
+    toast('Berhasil diubah', 'success', 2000);
   } catch (e) {
-    toast('❌ Gagal: ' + e.message, 'error');
+    toast('Gagal: ' + e.message, 'error');
   }
 }
 
@@ -486,28 +478,27 @@ async function loadApps(type = 'user', btn = null) {
   currentAppType = type;
   if (btn) { document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); }
   const list = document.getElementById('app-list');
-  list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted)"><div class="loading" style="margin:0 auto 12px"></div><p>Memuat daftar aplikasi...</p></div>';
+  list.innerHTML = '<div class="empty-state"><div class="loading"></div><p>Memuat daftar aplikasi...</p></div>';
   document.getElementById('app-count').textContent = '';
   try {
     const res = await api(`/api/apps?type=${type}&serial=${selectedDeviceSerial || ''}`);
     allApps = res.apps;
     renderApps(allApps);
   } catch (e) {
-    list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--red)">❌ Gagal memuat apps. Pastikan device terhubung.</div>';
+    list.innerHTML = '<div class="empty-state error">Gagal memuat apps. Pastikan device terhubung.</div>';
   }
 }
 
 function renderApps(apps) {
   const list = document.getElementById('app-list');
   document.getElementById('app-count').textContent = `${apps.length} aplikasi`;
-  if (!apps.length) { list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted)">Tidak ada aplikasi ditemukan</div>'; return; }
+  if (!apps.length) { list.innerHTML = '<div class="empty-state">Tidak ada aplikasi ditemukan</div>'; return; }
   list.innerHTML = apps.map(app => {
     const name = app.package.split('.').slice(-2).join('.');
     const initials = app.package.split('.').pop().substring(0,2).toUpperCase();
-    const color = `hsl(${app.package.split('').reduce((a,c)=>a+c.charCodeAt(0),0)%360},70%,60%)`;
     return `<div class="app-item">
-      <div class="app-avatar" style="background:${color}20;color:${color}">${initials}</div>
-      <div class="app-name"><strong title="${app.package}">${name}</strong><span style="font-size:10px">${app.package}</span></div>
+      <div class="app-avatar">${initials}</div>
+      <div class="app-name"><strong title="${app.package}">${name}</strong><span>${app.package}</span></div>
       <div class="app-actions">
         <button class="app-action-btn" onclick="forceStop('${app.package}')">Force Stop</button>
         <button class="app-action-btn" onclick="clearData('${app.package}')">Clear</button>
@@ -523,7 +514,7 @@ function refreshApps() { loadApps(currentAppType); }
 async function uninstallApp(pkg) {
   if (!confirm(`Uninstall ${pkg}?`)) return;
   toast(`Uninstalling ${pkg}...`, 'info');
-  try { await api(`/api/apps/${encodeURIComponent(pkg)}/uninstall`, 'POST'); toast(`✅ ${pkg} diuninstall`, 'success'); refreshApps(); }
+  try { await api(`/api/apps/${encodeURIComponent(pkg)}/uninstall`, 'POST'); toast(`${pkg} diuninstall`, 'success'); refreshApps(); }
   catch (e) { toast(`Gagal: ${e.message}`, 'error'); }
 }
 async function forceStop(pkg) {
@@ -532,7 +523,7 @@ async function forceStop(pkg) {
 }
 async function clearData(pkg) {
   if (!confirm(`Clear data ${pkg}?`)) return;
-  try { await api(`/api/apps/${encodeURIComponent(pkg)}/clear`, 'POST'); toast(`🗑 Data cleared: ${pkg}`, 'success'); }
+  try { await api(`/api/apps/${encodeURIComponent(pkg)}/clear`, 'POST'); toast(`Data cleared: ${pkg}`, 'success'); }
   catch (e) { toast('Gagal: ' + e.message, 'error'); }
 }
 
@@ -546,8 +537,8 @@ if (dropZone) {
 
 async function installApk(file) {
   if (!file?.name.endsWith('.apk')) { toast('Pilih file .apk yang valid', 'error'); return; }
-  toast(`📦 Installing ${file.name}...`, 'info', 8000);
-  try { await api('/api/apps/install', 'POST', { apkPath: file.path }); toast(`✅ ${file.name} berhasil diinstall!`, 'success'); }
+  toast(`Installing ${file.name}...`, 'info', 8000);
+  try { await api('/api/apps/install', 'POST', { apkPath: file.path }); toast(`${file.name} berhasil diinstall`, 'success'); }
   catch (e) { toast(`Gagal: ${e.message}`, 'error'); }
 }
 
@@ -559,12 +550,12 @@ async function loadFiles(path) {
   currentPath = path;
   document.getElementById('fm-breadcrumb').textContent = path;
   const list = document.getElementById('file-list');
-  list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-muted)"><div class="loading" style="margin:0 auto 10px"></div><p>Memuat...</p></div>';
+  list.innerHTML = '<div class="empty-state"><div class="loading"></div><p>Memuat...</p></div>';
   try {
     const res = await api(`/api/files?path=${encodeURIComponent(path)}&serial=${selectedDeviceSerial || ''}`);
-    if (!res.entries.length) { list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-muted)">Folder kosong</div>'; return; }
+    if (!res.entries.length) { list.innerHTML = '<div class="empty-state">Folder kosong</div>'; return; }
     list.innerHTML = res.entries.map(entry => {
-      const icon = entry.isDir ? `<i data-lucide="folder" style="width:18px;height:18px"></i>` : getFileIcon(entry.name);
+      const icon = entry.isDir ? `<i data-lucide="folder"></i>` : getFileIcon(entry.name);
       const sizeStr = entry.isDir ? '' : formatBytes(entry.size);
       return `<div class="file-item" onclick="${entry.isDir ? `navigateTo('${path}/${entry.name}')` : ''}">
         <div class="file-icon ${entry.isDir ? 'dir' : 'file'}">${icon}</div>
@@ -577,13 +568,13 @@ async function loadFiles(path) {
       </div>`;
     }).join('');
     lucide.createIcons();
-  } catch (e) { list.innerHTML = `<div style="text-align:center;padding:30px;color:var(--red)">❌ Gagal: ${e.message}</div>`; }
+  } catch (e) { list.innerHTML = `<div class="empty-state error">Gagal: ${e.message}</div>`; }
 }
 
 function getFileIcon(name) {
   const ext = name.split('.').pop().toLowerCase();
-  const icons = { mp4:'🎬', avi:'🎬', mkv:'🎬', mp3:'🎵', wav:'🎵', jpg:'🖼️', jpeg:'🖼️', png:'🖼️', gif:'🖼️', pdf:'📄', apk:'📦', zip:'🗜️', txt:'📝', json:'📝', xml:'📝' };
-  return `<span style="font-size:16px">${icons[ext] || '📄'}</span>`;
+  const icons = { mp4:'film', avi:'film', mkv:'film', mp3:'music', wav:'music', jpg:'image', jpeg:'image', png:'image', gif:'image', pdf:'file-text', apk:'package', zip:'file-archive', txt:'file-text', json:'file-code', xml:'file-code' };
+  return `<i data-lucide="${icons[ext] || 'file'}"></i>`;
 }
 
 function formatBytes(b) {
@@ -606,13 +597,13 @@ function refreshFiles() { loadFiles(currentPath); }
 
 async function pullFile(remotePath) {
   toast('⬇️ Mendownload file...', 'info');
-  try { const r = await api('/api/files/pull', 'POST', { remotePath, serial: selectedDeviceSerial }); toast(`✅ Disimpan ke Desktop: ${r.path.split('\\').pop()}`, 'success', 5000); }
+  try { const r = await api('/api/files/pull', 'POST', { remotePath, serial: selectedDeviceSerial }); toast(`Disimpan ke Desktop: ${r.path.split('\\').pop()}`, 'success', 5000); }
   catch (e) { toast('Gagal download: ' + e.message, 'error'); }
 }
 
 async function deleteFile(remotePath, name) {
   if (!confirm(`Hapus "${name}"?`)) return;
-  try { await api('/api/files/delete', 'DELETE', { remotePath, serial: selectedDeviceSerial }); toast(`🗑 "${name}" dihapus`, 'success'); refreshFiles(); }
+  try { await api('/api/files/delete', 'DELETE', { remotePath, serial: selectedDeviceSerial }); toast(`"${name}" dihapus`, 'success'); refreshFiles(); }
   catch (e) { toast('Gagal hapus: ' + e.message, 'error'); }
 }
 
@@ -629,14 +620,14 @@ function toggleLogcat() {
       ws.send(JSON.stringify({ type: 'logcat_start', filter: level }));
       logcatActive = true;
       btn.innerHTML = '<i data-lucide="square"></i> Stop';
-      btn.style.borderColor = 'rgba(239,68,68,0.3)'; btn.style.color = 'var(--red)';
+      btn.classList.add('btn-danger');
       lucide.createIcons();
     }
   } else {
     if (ws) ws.send(JSON.stringify({ type: 'logcat_stop' }));
     logcatActive = false;
     btn.innerHTML = '<i data-lucide="play"></i> Start';
-    btn.style.borderColor = ''; btn.style.color = '';
+    btn.classList.remove('btn-danger');
     document.getElementById('logcat-status').textContent = '● Stopped';
     document.getElementById('logcat-status').style.color = 'var(--text-muted)';
     lucide.createIcons();
@@ -680,14 +671,14 @@ function downloadLog() {
 
 /* ── Wireless ADB ─────────────────────────────────────────────────────────── */
 async function enableWireless() {
-  toast('📡 Mengaktifkan wireless ADB...', 'info');
+  toast('Mengaktifkan wireless ADB...', 'info');
   try {
     const res = await api('/api/wireless/enable', 'POST', { serial: selectedDeviceSerial });
     if (res.ip) {
       document.getElementById('wireless-ip-result').style.display = 'block';
       document.getElementById('wireless-ip-text').textContent = res.ip;
       document.getElementById('connect-ip').value = res.ip;
-      toast(`✅ Wireless aktif! IP: ${res.ip}:5555`, 'success', 6000);
+      toast(`Wireless aktif. IP: ${res.ip}:5555`, 'success', 6000);
     } else toast('Gagal dapat IP. Pastikan HP terhubung ke WiFi.', 'error');
   } catch (e) { toast('Gagal: ' + e.message, 'error'); }
 }
@@ -696,10 +687,10 @@ async function connectWireless() {
   const ip = document.getElementById('connect-ip').value.trim();
   const port = document.getElementById('connect-port').value.trim() || '5555';
   if (!ip) { toast('Masukkan IP address', 'error'); return; }
-  toast(`🔌 Connecting ke ${ip}:${port}...`, 'info');
+  toast(`Connecting ke ${ip}:${port}...`, 'info');
   try {
     const res = await api('/api/wireless/connect', 'POST', { ip, port: parseInt(port) });
-    if (res.success) toast(`✅ Terhubung ke ${ip}:${port}!`, 'success', 5000);
+    if (res.success) toast(`Terhubung ke ${ip}:${port}`, 'success', 5000);
     else toast(`Gagal: ${res.result}`, 'error');
   } catch (e) { toast('Gagal: ' + e.message, 'error'); }
 }
@@ -759,7 +750,7 @@ async function launchScrcpy() {
     document.getElementById('btn-stop').classList.add('visible');
     document.getElementById('scrcpy-status-dot').classList.add('connected');
     document.getElementById('scrcpy-status-text').textContent = `Berjalan (PID: ${res.pid})`;
-    toast('✅ Scrcpy berhasil dijalankan!', 'success');
+    toast('Scrcpy berhasil dijalankan', 'success');
   } catch (e) { toast('Gagal launch scrcpy: ' + e.message, 'error'); }
 }
 
@@ -767,7 +758,7 @@ async function registerWebcamDriver(action) {
   toast(`${action === 'install' ? 'Menginstal' : 'Menghapus'} Driver Webcam...`, 'info', 2000);
   try {
     const res = await api('/api/webcam/register', 'POST', { action });
-    if (res.success) toast(`✅ Driver Webcam berhasil ${action === 'install' ? 'diinstal' : 'dihapus'}!`, 'success', 5000);
+    if (res.success) toast(`Driver Webcam berhasil ${action === 'install' ? 'diinstal' : 'dihapus'}`, 'success', 5000);
     else toast('Gagal: ' + res.error, 'error');
   } catch (e) { toast('Gagal: ' + e.message, 'error'); }
 }
@@ -792,11 +783,11 @@ async function testOBSConnection() {
   try {
     const res = await api('/api/obs/connect', 'POST');
     if (res.success) {
-      toast('✅ OBS terhubung!', 'success');
+      toast('OBS terhubung', 'success');
       checkOBSStatus();
     }
   } catch (e) {
-    toast('❌ Gagal terhubung ke OBS: ' + e.message, 'error', 6000);
+    toast('Gagal terhubung ke OBS: ' + e.message, 'error', 6000);
     const txt = document.getElementById('obs-status-text');
     if (txt) txt.innerHTML = `<strong>Tidak terhubung</strong><br><span style="font-size:10px">Pastikan OBS Studio berjalan & WebSocket aktif</span>`;
   }
@@ -810,7 +801,7 @@ async function checkOBSStatus() {
     if (dot && txt) {
       if (res.connected) {
         dot.classList.add('connected');
-        txt.textContent = res.virtualCamActive ? '✅ Terhubung (Virtual Cam aktif)' : '✅ Terhubung';
+        txt.textContent = res.virtualCamActive ? 'Terhubung (Virtual Cam aktif)' : 'Terhubung';
         txt.style.color = 'var(--green)';
       } else {
         dot.classList.remove('connected');
@@ -835,7 +826,7 @@ function updateWebcamPreview() {
 async function launchWebcam() {
   const ffmpegCheck = await api('/api/check/ffmpeg').catch(() => ({ available: false }));
   if (!ffmpegCheck.available) {
-    toast('❌ ffmpeg tidak tersedia! Install ffmpeg dan tambahkan ke PATH dulu.', 'error', 6000);
+    toast('ffmpeg tidak tersedia. Install ffmpeg dan tambahkan ke PATH dulu.', 'error', 6000);
     return;
   }
   const body = {
@@ -865,15 +856,15 @@ async function launchWebcam() {
     // Display OBS automation result
     if (res.obs) {
       if (res.obs.virtualCamStarted) {
-        toast('✅ Webcam aktif! OBS Virtual Camera siap digunakan di Zoom/Discord.', 'success', 5000);
+        toast('Webcam aktif. OBS Virtual Camera siap digunakan di Zoom/Discord.', 'success', 5000);
       } else if (res.obs.connected) {
-        toast('✅ Webcam aktif! OBS terhubung tapi Virtual Camera gagal start. Cek OBS Studio.', 'warning', 5000);
+        toast('Webcam aktif. OBS terhubung tapi Virtual Camera gagal start. Cek OBS Studio.', 'warning', 5000);
       } else {
-        toast('✅ Webcam aktif! Preview tersedia, tapi OBS tidak terhubung.', 'info', 5000);
+        toast('Webcam aktif. Preview tersedia, tapi OBS tidak terhubung.', 'info', 5000);
       }
       checkOBSStatus();
     } else {
-      toast('✅ Webcam aktif! Preview tersedia di browser.', 'success', 5000);
+      toast('Webcam aktif. Preview tersedia di browser.', 'success', 5000);
     }
   } catch (e) { toast('Gagal start webcam: ' + e.message, 'error'); }
 }
@@ -963,7 +954,9 @@ async function loadSettings() {
   } catch {}
 }
 
+const LEGACY_ACCENTS = { '#00d4ff':'#4fc3dc', '#7c3aed':'#9b8afb', '#22c55e':'#4cc38a', '#f97316':'#f0904a', '#ec4899':'#e879a8', '#eab308':'#e2b84a' };
 function applyAccentColor(color, save = true) {
+  color = LEGACY_ACCENTS[String(color).toLowerCase()] || color;
   document.documentElement.style.setProperty('--accent', color);
   document.querySelectorAll('.color-swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.color === color));
   if (save) api('/api/settings', 'POST', { accentColor: color }).catch(()=>{});
@@ -973,7 +966,7 @@ async function saveSettings() {
   const interval = parseInt(document.getElementById('refresh-interval').value);
   try {
     await api('/api/settings', 'POST', { refreshInterval: interval });
-    toast('✅ Settings disimpan!', 'success');
+    toast('Settings disimpan', 'success');
     setupDashboardAutoRefresh(interval);
   } catch (e) { toast('Gagal simpan: ' + e.message, 'error'); }
 }

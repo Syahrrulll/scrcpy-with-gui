@@ -8,7 +8,7 @@ async function loadCameras() {
     const serial = selectedDeviceSerial || '';
     if (!serial) {
       if (statusEl) {
-        statusEl.textContent = '⚠️ Pilih HP terlebih dahulu di Dashboard';
+        statusEl.textContent = 'Pilih HP terlebih dahulu di Dashboard';
         statusEl.style.color = 'var(--red)';
       }
       // Use fallback list
@@ -21,7 +21,7 @@ async function loadCameras() {
     }
     
     if (statusEl) {
-      statusEl.textContent = `⏳ Mendeteksi kamera HP (${serial})...`;
+      statusEl.textContent = `Mendeteksi kamera HP (${serial})...`;
       statusEl.style.color = 'var(--accent)';
     }
     
@@ -37,7 +37,7 @@ async function loadCameras() {
       });
       console.log(`[WEBCAM] Loaded ${data.cameras.length} cameras`);
       if (statusEl) {
-        statusEl.textContent = `✅ Terdeteksi ${data.cameras.length} kamera untuk HP ${serial}`;
+        statusEl.textContent = `Terdeteksi ${data.cameras.length} kamera untuk HP ${serial}`;
         statusEl.style.color = 'var(--green)';
       }
     } else {
@@ -49,14 +49,14 @@ async function loadCameras() {
       `;
       console.log('[WEBCAM] No cameras detected, using fallback list');
       if (statusEl) {
-        statusEl.textContent = `⚠️ Ggal mendeteksi kamera HP ${serial}, menggunakan fallback list.`;
+        statusEl.textContent = `Gagal mendeteksi kamera HP ${serial}, menggunakan fallback list.`;
         statusEl.style.color = 'var(--red)';
       }
     }
   } catch (e) {
     console.error('Failed to load cameras:', e);
     if (statusEl) {
-      statusEl.textContent = `❌ Gagal: ${e.message}`;
+      statusEl.textContent = `Gagal: ${e.message}`;
       statusEl.style.color = 'var(--red)';
     }
   }
@@ -66,36 +66,36 @@ async function loadCameras() {
 
 async function checkDriverStatus() {
   const msgEl = document.getElementById('driver-status-msg');
-  if (msgEl) msgEl.textContent = '⏳ Mengecek status driver...';
+  if (msgEl) msgEl.textContent = 'Mengecek status driver...';
   try {
     const data = await api('/api/webcam/driver-status');
     if (msgEl) {
       if (data.status === 'ready') {
         msgEl.style.color = 'var(--green)';
-        msgEl.textContent = '✅ Driver terinstall — Virtual Camera siap digunakan';
+        msgEl.textContent = 'Driver terinstall — Virtual Camera siap digunakan';
       } else if (data.status === 'unregistered') {
         msgEl.style.color = '#f59e0b';
-        msgEl.textContent = '⚠️ DLL tersedia tapi belum diregister. Klik Install Driver.';
+        msgEl.textContent = 'DLL tersedia tapi belum diregister. Klik Install Driver.';
       } else {
         msgEl.style.color = 'var(--red)';
-        msgEl.textContent = '❌ ' + (data.message || 'DLL tidak ditemukan');
+        msgEl.textContent = data.message || 'DLL tidak ditemukan';
       }
     }
   } catch (e) {
-    if (msgEl) { msgEl.style.color = 'var(--red)'; msgEl.textContent = '❌ Gagal cek driver: ' + e.message; }
+    if (msgEl) { msgEl.style.color = 'var(--red)'; msgEl.textContent = 'Gagal cek driver: ' + e.message; }
   }
 }
 
 async function installDriver() {
   const btn = document.getElementById('btn-install-driver');
-  if (btn) btn.textContent = '⏳ Installing...';
+  if (btn) btn.textContent = 'Installing...';
   try {
     const res = await api('/api/webcam/register', 'POST', { action: 'install' });
-    toast(res.success ? '✅ Driver berhasil diinstall!' : '❌ ' + res.error, res.success ? 'success' : 'error', 4000);
+    toast(res.success ? 'Driver berhasil diinstall' : String(res.error), res.success ? 'success' : 'error', 4000);
     checkDriverStatus();
     loadSystemDrivers();
   } catch (e) {
-    toast('❌ Gagal install driver: ' + e.message, 'error', 5000);
+    toast('Gagal install driver: ' + e.message, 'error', 5000);
     if (btn) btn.innerHTML = '<i data-lucide="download"></i> Install Driver';
   } finally {
     if (btn) btn.innerHTML = '<i data-lucide="download"></i> Install Driver';
@@ -106,16 +106,16 @@ async function installDriver() {
 async function uninstallDriver() {
   try {
     const res = await api('/api/webcam/register', 'POST', { action: 'uninstall' });
-    toast(res.success ? '✅ Driver diuninstall' : '❌ ' + res.error, res.success ? 'info' : 'error', 3000);
+    toast(res.success ? 'Driver diuninstall' : String(res.error), res.success ? 'info' : 'error', 3000);
     checkDriverStatus();
     loadSystemDrivers();
-  } catch (e) { toast('❌ Gagal: ' + e.message, 'error'); }
+  } catch (e) { toast('Gagal: ' + e.message, 'error'); }
 }
 
 async function loadSystemDrivers() {
   const listEl = document.getElementById('system-drivers-list');
   if (!listEl) return;
-  listEl.innerHTML = '<div style="font-size:11px;color:var(--text-muted)">⏳ Mengecek kamera di Windows...</div>';
+  listEl.innerHTML = '<div class="hint">Mengecek kamera di Windows…</div>';
   
   try {
     const data = await api('/api/webcam/system-drivers');
@@ -124,23 +124,21 @@ async function loadSystemDrivers() {
     if (data.devices && data.devices.length > 0) {
       data.devices.forEach(dev => {
         const item = document.createElement('div');
-        item.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:6px 8px;background:rgba(255,255,255,0.05);border-radius:4px;font-size:11px;';
+        item.className = 'driver-row';
         
         const isCustom = dev.name.toLowerCase().includes('scrcpyhub') || dev.name.toLowerCase().includes('obs virtual');
-        const nameColor = isCustom ? 'var(--accent)' : 'var(--text)';
-        const fontWeight = isCustom ? 'bold' : 'normal';
         
         item.innerHTML = `
-          <span style="color:${nameColor};font-weight:${fontWeight}">📷 ${dev.name}</span>
-          <span style="font-size:9px;color:var(--text-muted);background:rgba(255,255,255,0.08);padding:2px 4px;border-radius:3px">${dev.type}</span>
+          <span class="name${isCustom ? ' ours' : ''}">${dev.name}</span>
+          <span class="type">${dev.type}</span>
         `;
         listEl.appendChild(item);
       });
     } else {
-      listEl.innerHTML = '<div style="font-size:11px;color:var(--red)">⚠️ Tidak ada kamera terdeteksi di Windows</div>';
+      listEl.innerHTML = '<div class="hint" style="color:var(--red)">Tidak ada kamera terdeteksi di Windows</div>';
     }
   } catch (e) {
-    listEl.innerHTML = `<div style="font-size:11px;color:var(--red)">❌ Gagal memuat: ${e.message}</div>`;
+    listEl.innerHTML = `<div class="hint" style="color:var(--red)">Gagal memuat: ${e.message}</div>`;
   }
 }
 
@@ -158,11 +156,11 @@ async function initWebcamTab() {
     if (dot && txt) {
       if (res.available) {
         dot.classList.add('connected');
-        txt.textContent = `✅ ffmpeg ${res.version} tersedia`;
+        txt.textContent = `ffmpeg ${res.version} tersedia`;
         txt.style.color = 'var(--green)';
       } else {
         dot.classList.remove('connected');
-        txt.innerHTML = `❌ <strong>ffmpeg tidak ditemukan!</strong> Install ffmpeg dan tambahkan ke PATH Windows.`;
+        txt.innerHTML = `<strong>ffmpeg tidak ditemukan.</strong> Install ffmpeg dan tambahkan ke PATH Windows.`;
         txt.style.color = 'var(--red)';
       }
     }
@@ -202,13 +200,13 @@ async function launchWebcam() {
     });
     
     document.getElementById('webcam-status-text').textContent = 'Aktif';
-    document.getElementById('webcam-status-dot').style.background = '#10b981';
+    document.getElementById('webcam-status-dot').style.background = 'var(--green)';
     document.getElementById('btn-webcam-start').style.display = 'none';
     document.getElementById('btn-webcam-stop').style.display = 'block';
     document.getElementById('wc-preview-container').style.display = 'block';
     document.getElementById('wc-preview-img').src = '/api/webcam/preview.mjpg?' + Date.now();
     
-    toast('Webcam started successfully!', 'success');
+    toast('Webcam aktif', 'success');
   } catch (e) {
     toast('Failed to start webcam: ' + e.message, 'error');
   }
@@ -291,9 +289,9 @@ function sendWebcamUpdate() {
 function showWebcamUpdating() {
   const statusText = document.getElementById('webcam-status-text');
   if (statusText) {
-    statusText.textContent = '🔄 Updating...';
+    statusText.textContent = 'Updating...';
   }
-  toast('🔄 Updating webcam settings...', 'info');
+  toast('Updating webcam settings...', 'info');
 }
 
 // Hide updating indicator
@@ -359,7 +357,7 @@ if (typeof ws !== 'undefined') {
       
       if (data.type === 'webcam:updated') {
         hideWebcamUpdating();
-        toast('✅ Webcam updated successfully', 'success');
+        toast('Webcam updated successfully', 'success');
         
         // Refresh preview to show new settings
         const previewImg = document.getElementById('wc-preview-img');
@@ -370,7 +368,7 @@ if (typeof ws !== 'undefined') {
       
       if (data.type === 'webcam:error') {
         hideWebcamUpdating();
-        toast('❌ ' + data.message, 'error');
+        toast(String(data.message), 'error');
       }
       
       if (data.type === 'webcam:warning') {
