@@ -16,11 +16,11 @@
       <div class="logo-mark"><i data-lucide="smartphone"></i></div>
       <div>
         <h1>ScrcpyHub</h1>
-        <p>v2.0 · scrcpy 3.3.4</p>
+        <p>ADB dan scrcpy, v2.0</p>
       </div>
     </div>
 
-    <span class="nav-section-label">Main</span>
+    <span class="nav-section-label"><span class="tape">Main</span></span>
     <a class="nav-item active" data-section="dashboard">
       <i data-lucide="layout-dashboard"></i> Dashboard
     </a>
@@ -31,7 +31,7 @@
       <i data-lucide="camera"></i> Webcam
     </a>
 
-    <span class="nav-section-label">Tools</span>
+    <span class="nav-section-label"><span class="tape">Tools</span></span>
     <a class="nav-item" data-section="toolbox">
       <i data-lucide="wrench"></i> ADB toolbox
     </a>
@@ -48,7 +48,7 @@
       <i data-lucide="scroll-text"></i> Logcat
     </a>
 
-    <span class="nav-section-label">Connection</span>
+    <span class="nav-section-label"><span class="tape">Connection</span></span>
     <a class="nav-item" data-section="wireless">
       <i data-lucide="wifi"></i> Wireless ADB
     </a>
@@ -56,7 +56,7 @@
       <i data-lucide="terminal"></i> ADB shell
     </a>
 
-    <span class="nav-section-label">Config</span>
+    <span class="nav-section-label"><span class="tape">Config</span></span>
     <a class="nav-item" data-section="settings">
       <i data-lucide="settings"></i> Settings
     </a>
@@ -533,7 +533,7 @@
       <div class="section-sub">Perbaikan sekali klik dan toggle fitur Android lewat ADB</div>
 
       <div class="fix-section">
-        <div class="fix-category-label">Favorit (Sony)</div>
+        <div class="fix-category-label"><span class="tape">Favorit (Sony)</span></div>
         <div class="fix-grid">
           <div class="fix-card" onclick="applyFix('safe-mode','Disable Safe Mode')">
             <div class="fix-badge">Favorit</div>
@@ -561,7 +561,7 @@
       </div>
 
       <div class="fix-section">
-        <div class="fix-category-label">Layar dan tampilan</div>
+        <div class="fix-category-label"><span class="tape">Layar dan tampilan</span></div>
         <div class="fix-grid">
           <div class="fix-card toggle-card" id="fix-auto-rotate" onclick="toggleFix('auto-rotate')">
             <div class="fix-icon"><i data-lucide="rotate-cw"></i></div>
@@ -591,7 +591,7 @@
       </div>
 
       <div class="fix-section">
-        <div class="fix-category-label">Ukuran font</div>
+        <div class="fix-category-label"><span class="tape">Ukuran font</span></div>
         <div class="fix-grid">
           <div class="fix-card" onclick="applyFix('font-small','Font Kecil')">
             <div class="fix-icon glyph" style="font-size:12px">Aa</div>
@@ -617,7 +617,7 @@
       </div>
 
       <div class="fix-section">
-        <div class="fix-category-label">Sensor dan input</div>
+        <div class="fix-category-label"><span class="tape">Sensor dan input</span></div>
         <div class="fix-grid">
           <div class="fix-card toggle-card" id="fix-show-touches" onclick="toggleFix('show-touches')">
             <div class="fix-icon"><i data-lucide="pointer"></i></div>
@@ -647,7 +647,7 @@
       </div>
 
       <div class="fix-section">
-        <div class="fix-category-label">Performa dan developer</div>
+        <div class="fix-category-label"><span class="tape">Performa dan developer</span></div>
         <div class="fix-grid">
           <div class="fix-card toggle-card" id="fix-battery-saver" onclick="toggleFix('battery-saver')">
             <div class="fix-icon"><i data-lucide="battery-low"></i></div>
@@ -689,7 +689,7 @@
       </div>
 
       <div class="fix-section">
-        <div class="fix-category-label">Koneksi</div>
+        <div class="fix-category-label"><span class="tape">Koneksi</span></div>
         <div class="fix-grid">
           <div class="fix-card toggle-card" id="fix-wifi" onclick="toggleFix('wifi')">
             <div class="fix-icon"><i data-lucide="wifi"></i></div>
@@ -825,7 +825,7 @@
             <button class="btn btn-full" onclick="enableWireless()"><i data-lucide="wifi"></i> Aktifkan wireless ADB</button>
             <div id="wireless-ip-result" class="mt-12" style="display:none">
               <div class="result-box">
-                IP <strong id="wireless-ip-text">—</strong> · port <strong>5555</strong>
+                IP <strong id="wireless-ip-text">—</strong>, port <strong>5555</strong>
               </div>
               <p class="hint mt">Cabut USB, lalu isi form Connect di bawah</p>
             </div>
@@ -909,10 +909,10 @@
           <div class="control-group">
             <label class="input-label">Warna aksen</label>
             <div class="swatches" id="color-swatches">
-              <div class="color-swatch active" data-color="#4fc3dc" style="background:#4fc3dc" title="Cyan"></div>
+              <div class="color-swatch active" data-color="#f0904a" style="background:#f0904a" title="Oranye"></div>
+              <div class="color-swatch" data-color="#4fc3dc" style="background:#4fc3dc" title="Cyan"></div>
               <div class="color-swatch" data-color="#9b8afb" style="background:#9b8afb" title="Violet"></div>
               <div class="color-swatch" data-color="#4cc38a" style="background:#4cc38a" title="Hijau"></div>
-              <div class="color-swatch" data-color="#f0904a" style="background:#f0904a" title="Oranye"></div>
               <div class="color-swatch" data-color="#e879a8" style="background:#e879a8" title="Pink"></div>
               <div class="color-swatch" data-color="#e2b84a" style="background:#e2b84a" title="Kuning"></div>
             </div>
@@ -932,9 +932,9 @@
         <div class="card">
           <div class="card-title">Informasi</div>
           <div class="kv-list">
-            <div class="kv"><span>ScrcpyHub</span><span class="mono">v2.0</span></div>
-            <div class="kv"><span>scrcpy</span><span class="mono">3.3.4</span></div>
-            <div class="kv"><span>Server port</span><span class="mono">3000</span></div>
+            <div class="kv"><span>ScrcpyHub</span><span>v2.0</span></div>
+            <div class="kv"><span>scrcpy</span><span>3.3.4</span></div>
+            <div class="kv"><span>Server port</span><span>3000</span></div>
             <div class="kv"><span>ADB path</span><span class="mono">../adb.exe</span></div>
           </div>
         </div>

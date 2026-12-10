@@ -152,7 +152,7 @@ function updateDeviceStatus(connected) {
 
 function updateBatteryBadge(level, charging, recording) {
   const el = document.getElementById('sidebar-battery');
-  el.textContent = `${level}%${charging ? ' · mengisi' : ''}`;
+  el.textContent = `${level}%${charging ? ', mengisi' : ''}`;
   document.getElementById('rec-indicator').style.display = recording ? 'block' : 'none';
 }
 
@@ -163,7 +163,7 @@ async function loadDashboard() {
     const data = await api('/api/device/info?serial=' + (selectedDeviceSerial || ''));
 
     document.getElementById('dash-model').textContent = `${data.brand} ${data.model}`;
-    document.getElementById('dash-sub').textContent = `Android ${data.android} (SDK ${data.sdk})${data.ip ? ' · IP: ' + data.ip : ''}`;
+    document.getElementById('dash-sub').textContent = `Android ${data.android} (SDK ${data.sdk})${data.ip ? ', IP ' + data.ip : ''}`;
     document.getElementById('dash-uptime').textContent = data.uptime ? `Uptime: ${data.uptime}` : '';
     document.getElementById('sidebar-model').textContent = data.model;
 
@@ -174,7 +174,7 @@ async function loadDashboard() {
     const card = document.getElementById('device-card');
     card.classList.remove('offline');
     card.style.setProperty('--batt', Math.max(0, Math.min(100, Number(batt) || 0)) + '%');
-    battLabel.textContent = data.isCharging ? 'Baterai · mengisi' : 'Baterai';
+    battLabel.textContent = data.isCharging ? 'Baterai, mengisi' : 'Baterai';
     battEl.className = 'stat-value battery-value' + (batt < 20 ? ' low' : batt < 50 ? ' mid' : '');
 
     document.getElementById('dash-ram').textContent = `${data.ram.pct}%`;
