@@ -733,6 +733,12 @@ function updateCmdPreview() {
   if (selectedDeviceSerial) cmd += ` --serial ${selectedDeviceSerial}`;
   const el = document.getElementById('scrcpy-cmd-preview');
   if (el) el.textContent = cmd;
+  const prev = document.getElementById('mirror-preview');
+  if (prev) {
+    prev.dataset.rot = String(rotation);
+    document.getElementById('mirror-spec-res').textContent = `${res}p`;
+    document.getElementById('mirror-spec-fps').textContent = `${fps} fps`;
+  }
 }
 
 async function launchScrcpy() {

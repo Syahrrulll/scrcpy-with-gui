@@ -109,28 +109,19 @@
           <div class="stat-card">
             <div class="stat-value" id="dash-ram">—</div>
             <div class="stat-label">RAM terpakai</div>
+            <div class="stat-meter">
+              <div class="progress-bar"><div class="progress-fill" id="ram-bar" style="width:0%"></div></div>
+              <div class="meter-head"><span id="ram-used-label">— MB used</span><span id="ram-total-label">— MB total</span></div>
+            </div>
           </div>
           <div class="stat-card">
             <div class="stat-value" id="dash-storage">—</div>
             <div class="stat-label">Storage terpakai</div>
+            <div class="stat-meter">
+              <div class="progress-bar"><div class="progress-fill" id="storage-bar" style="width:0%"></div></div>
+              <div class="meter-head"><span id="storage-used-label">— used</span><span id="storage-total-label">— total</span></div>
+            </div>
           </div>
-        </div>
-      </div>
-
-      <div class="dash-grid">
-        <div class="card">
-          <div class="card-title">RAM</div>
-          <div class="meter-head">
-            <span id="ram-used-label">— MB used</span><span id="ram-total-label">— MB total</span>
-          </div>
-          <div class="progress-bar"><div class="progress-fill" id="ram-bar" style="width:0%"></div></div>
-        </div>
-        <div class="card">
-          <div class="card-title">Storage</div>
-          <div class="meter-head">
-            <span id="storage-used-label">— used</span><span id="storage-total-label">— total</span>
-          </div>
-          <div class="progress-bar"><div class="progress-fill" id="storage-bar" style="width:0%"></div></div>
         </div>
       </div>
 
@@ -173,30 +164,55 @@
 
       <div class="card mb-16">
         <div class="card-title">Aksi cepat</div>
-        <div class="qa-grid">
-          <button class="qa-btn" onclick="quickAction('screenshot')"><i data-lucide="camera"></i> Screenshot</button>
-          <button class="qa-btn" id="qa-record" onclick="toggleRecord()"><i data-lucide="video"></i> Record</button>
-          <button class="qa-btn" onclick="quickAction('wakeup')"><i data-lucide="sun"></i> Nyalakan layar</button>
-          <button class="qa-btn" onclick="quickAction('lock')"><i data-lucide="lock"></i> Kunci layar</button>
-          <button class="qa-btn" onclick="quickAction('home')"><i data-lucide="home"></i> Home</button>
-          <button class="qa-btn" onclick="quickAction('back')"><i data-lucide="arrow-left"></i> Back</button>
-          <button class="qa-btn" onclick="quickAction('recent')"><i data-lucide="layers"></i> Recents</button>
-          <button class="qa-btn warning" onclick="rebootDevice('normal')"><i data-lucide="refresh-cw"></i> Reboot</button>
-          <button class="qa-btn" onclick="openDesktopFolder()"><i data-lucide="folder-open"></i> Buka folder</button>
-          <button class="qa-btn" onclick="quickAction('mute')"><i data-lucide="volume-x"></i> Mute</button>
-          <button class="qa-btn" onclick="quickAction('airplane')"><i data-lucide="plane"></i> Mode pesawat</button>
-          <button class="qa-btn" onclick="quickAction('flashlight')"><i data-lucide="flashlight"></i> Senter</button>
-          <button class="qa-btn" onclick="quickAction('music')"><i data-lucide="music"></i> Musik</button>
-          <button class="qa-btn" onclick="quickAction('camera-app')"><i data-lucide="aperture"></i> Aplikasi kamera</button>
-          <button class="qa-btn" onclick="quickAction('browser')"><i data-lucide="globe"></i> Browser</button>
-          <button class="qa-btn" onclick="quickAction('settings-app')"><i data-lucide="sliders-horizontal"></i> Pengaturan HP</button>
-          <button class="qa-btn warning" onclick="quickAction('clear-cache')"><i data-lucide="trash-2"></i> Hapus cache</button>
-          <button class="qa-btn" onclick="quickAction('copy-notification')"><i data-lucide="clipboard"></i> Salin notifikasi</button>
-          <button class="qa-btn" onclick="quickAction('mirror')"><i data-lucide="monitor-smartphone"></i> Mulai mirror</button>
-          <button class="qa-btn" onclick="quickAction('min-brightness')"><i data-lucide="moon"></i> Redup</button>
-          <button class="qa-btn" onclick="quickAction('max-brightness')"><i data-lucide="sun-medium"></i> Paling terang</button>
-          <button class="qa-btn warning" onclick="quickAction('clean-ram')"><i data-lucide="cpu"></i> Bersihkan RAM</button>
-          <button class="qa-btn" onclick="quickAction('restart-ui')"><i data-lucide="rotate-ccw"></i> Restart UI</button>
+        <div class="qa-groups">
+          <div class="qa-group">
+            <div class="qa-group-label">Layar</div>
+            <div class="qa-grid">
+              <button class="qa-btn" onclick="quickAction('screenshot')"><i data-lucide="camera"></i> Screenshot</button>
+              <button class="qa-btn" id="qa-record" onclick="toggleRecord()"><i data-lucide="video"></i> Record</button>
+              <button class="qa-btn" onclick="quickAction('wakeup')"><i data-lucide="sun"></i> Nyalakan layar</button>
+              <button class="qa-btn" onclick="quickAction('lock')"><i data-lucide="lock"></i> Kunci layar</button>
+              <button class="qa-btn" onclick="quickAction('min-brightness')"><i data-lucide="moon"></i> Redup</button>
+              <button class="qa-btn" onclick="quickAction('max-brightness')"><i data-lucide="sun-medium"></i> Paling terang</button>
+              <button class="qa-btn" onclick="quickAction('mirror')"><i data-lucide="monitor-smartphone"></i> Mulai mirror</button>
+            </div>
+          </div>
+          <div class="qa-group">
+            <div class="qa-group-label">Navigasi</div>
+            <div class="qa-grid">
+              <button class="qa-btn" onclick="quickAction('home')"><i data-lucide="home"></i> Home</button>
+              <button class="qa-btn" onclick="quickAction('back')"><i data-lucide="arrow-left"></i> Back</button>
+              <button class="qa-btn" onclick="quickAction('recent')"><i data-lucide="layers"></i> Recents</button>
+            </div>
+          </div>
+          <div class="qa-group">
+            <div class="qa-group-label">Suara dan koneksi</div>
+            <div class="qa-grid">
+              <button class="qa-btn" onclick="quickAction('mute')"><i data-lucide="volume-x"></i> Mute</button>
+              <button class="qa-btn" onclick="quickAction('airplane')"><i data-lucide="plane"></i> Mode pesawat</button>
+              <button class="qa-btn" onclick="quickAction('flashlight')"><i data-lucide="flashlight"></i> Senter</button>
+              <button class="qa-btn" onclick="quickAction('music')"><i data-lucide="music"></i> Musik</button>
+            </div>
+          </div>
+          <div class="qa-group">
+            <div class="qa-group-label">Aplikasi</div>
+            <div class="qa-grid">
+              <button class="qa-btn" onclick="quickAction('camera-app')"><i data-lucide="aperture"></i> Aplikasi kamera</button>
+              <button class="qa-btn" onclick="quickAction('browser')"><i data-lucide="globe"></i> Browser</button>
+              <button class="qa-btn" onclick="quickAction('settings-app')"><i data-lucide="sliders-horizontal"></i> Pengaturan HP</button>
+              <button class="qa-btn" onclick="quickAction('copy-notification')"><i data-lucide="clipboard"></i> Salin notifikasi</button>
+              <button class="qa-btn" onclick="openDesktopFolder()"><i data-lucide="folder-open"></i> Buka folder</button>
+            </div>
+          </div>
+          <div class="qa-group">
+            <div class="qa-group-label">Sistem</div>
+            <div class="qa-grid">
+              <button class="qa-btn warning" onclick="rebootDevice('normal')"><i data-lucide="refresh-cw"></i> Reboot</button>
+              <button class="qa-btn warning" onclick="quickAction('clear-cache')"><i data-lucide="trash-2"></i> Hapus cache</button>
+              <button class="qa-btn warning" onclick="quickAction('clean-ram')"><i data-lucide="cpu"></i> Bersihkan RAM</button>
+              <button class="qa-btn" onclick="quickAction('restart-ui')"><i data-lucide="rotate-ccw"></i> Restart UI</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -265,6 +281,11 @@
         </div>
 
         <div class="launch-panel">
+          <div class="mirror-preview" id="mirror-preview" data-rot="0" aria-hidden="true">
+            <div class="device-phone"><div class="screen">
+              <div class="mirror-spec"><strong id="mirror-spec-res">720p</strong><span id="mirror-spec-fps">60 fps</span></div>
+            </div></div>
+          </div>
           <div>
             <div class="subhead">Status</div>
             <div class="status-line">
