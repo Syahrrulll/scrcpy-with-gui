@@ -173,7 +173,7 @@ function initWS() {
     if (data.type === 'battery') updateBatteryBadge(data.level, data.charging, data.recording);
     if (data.type === 'output' && termActive) appendTerm(data.data, 'output');
     if (data.type === 'error' && termActive) appendTerm(data.data, 'error');
-    if (data.type === 'ready') { appendTerm('✓ ADB Shell siap. Ketik perintah di bawah.\n', 'info'); termActive = true; document.getElementById('term-connect-btn').textContent = 'Disconnect'; }
+    if (data.type === 'ready') { appendTerm('ADB Shell siap. Ketik perintah di bawah.\n', 'info'); termActive = true; document.getElementById('term-connect-btn').textContent = 'Disconnect'; }
     if (data.type === 'closed') { appendTerm('— Session ditutup\n', 'info'); termActive = false; termStarted = false; document.getElementById('term-connect-btn').textContent = 'Connect'; }
     if (data.type === 'logcat') appendLogcat(data.data);
     if (data.type === 'logcat_ready') { document.getElementById('logcat-status').textContent = '● Live'; document.getElementById('logcat-status').style.color = 'var(--green)'; }
@@ -209,7 +209,7 @@ function updateBatteryBadge(level, charging, recording) {
   const el = document.getElementById('sidebar-battery');
   if (el) el.textContent = `${level}%${charging ? ' · Charging' : ''}`;
   const topMeta = document.getElementById('topbar-meta');
-  if (topMeta) topMeta.textContent = `ADB · ${level}%${charging ? ' ⚡' : ''}`;
+  if (topMeta) topMeta.textContent = `ADB · ${level}%${charging ? ', mengisi' : ''}`;
   const rec = document.getElementById('rec-indicator');
   if (rec) rec.style.display = recording ? 'block' : 'none';
 }
@@ -364,33 +364,33 @@ async function rebootDevice(mode) {
 }
 
 async function setBrightness(val) {
-  try { await api('/api/action/brightness', 'POST', { value: parseInt(val), serial: selectedDeviceSerial }); toast(`☀️ Brightness: ${val}`, 'success', 1000); }
+  try { await api('/api/action/brightness', 'POST', { value: parseInt(val), serial: selectedDeviceSerial }); toast(`Brightness: ${val}`, 'success', 1000); }
   catch { toast('Gagal set brightness', 'error'); }
 }
 
 async function setVolume(stream, val) {
-  try { await api('/api/action/volume', 'POST', { stream, value: parseInt(val), serial: selectedDeviceSerial }); toast(`🔊 Volume: ${val}`, 'info', 1000); }
+  try { await api('/api/action/volume', 'POST', { stream, value: parseInt(val), serial: selectedDeviceSerial }); toast(`Volume: ${val}`, 'info', 1000); }
   catch { toast('Gagal set volume', 'error'); }
 }
 
 async function toggleFlashlight() {
   try { 
     await api('/api/action/flashlight', 'POST', { serial: selectedDeviceSerial }); 
-    toast('🔦 Flashlight toggled', 'success', 1000); 
+    toast('Flashlight toggled', 'success', 1000); 
   } catch (e) { toast('Gagal toggle flashlight: ' + e.message, 'error'); }
 }
 
 async function toggleHotspot() {
   try { 
     const res = await api('/api/action/hotspot', 'POST', { serial: selectedDeviceSerial }); 
-    toast(`📡 Hotspot ${res.state === 'on' ? 'aktif' : 'nonaktif'}`, 'success', 2000); 
+    toast(`Hotspot ${res.state === 'on' ? 'aktif' : 'nonaktif'}`, 'success', 2000); 
   } catch (e) { toast('Gagal toggle hotspot: ' + e.message, 'error'); }
 }
 
 async function forceRotate() {
   try { 
     const res = await api('/api/action/force-rotate', 'POST', { serial: selectedDeviceSerial }); 
-    toast(`🔄 ${res.message || 'Screen rotated'}`, 'success', 1000); 
+    toast(`${res.message || 'Screen rotated'}`, 'success', 1000); 
   } catch (e) { toast('Gagal rotate: ' + e.message, 'error'); }
 }
 
@@ -430,18 +430,19 @@ function showFileToast(msg, filePath, folderPath) {
   el.className = 'toast success';
   el.style.cssText = 'flex-direction:column;align-items:flex-start;gap:8px;min-width:280px';
   el.innerHTML = `
-    <div style="display:flex;gap:8px;align-items:center"><span>✅</span><span>${msg}</span></div>
+    <div style="display:flex;gap:8px;align-items:center"><i data-lucide="check-circle-2"></i><span>${esc(msg)}</span></div>
     <div style="display:flex;gap:6px">
       <button onclick="openFolder('${(folderPath||filePath).replace(/\\/g,'\\\\')}')"
         style="background:rgba(255,255,255,0.15);border:none;color:#fff;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">
-        📂 Buka Folder
+        <i data-lucide="folder-open"></i> Buka folder
       </button>
       <button onclick="openFolder('${filePath.replace(/\\/g,'\\\\')}')"
         style="background:rgba(255,255,255,0.1);border:none;color:#fff;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">
-        🖼 Buka File
+        <i data-lucide="image"></i> Buka file
       </button>
     </div>`;
   document.getElementById('toast-container').appendChild(el);
+  if (typeof lucide !== 'undefined') lucide.createIcons();
   setTimeout(() => { el.classList.add('removing'); setTimeout(() => el.remove(), 300); }, 8000);
 }
 
@@ -483,13 +484,13 @@ async function loadSavedFiles() {
 
 /* ── Fix Center ─────────────────────────────────────────────────────────── */
 async function applyFix(name, label) {
-  toast(`⚙️ Menerapkan: ${label}...`, 'info', 2000);
+  toast(`Menerapkan: ${label}...`, 'info', 2000);
   try {
     await api(`/api/fix/${name}`, 'POST', { serial: selectedDeviceSerial });
-    toast(`✅ ${label} berhasil!`, 'success', 4000);
+    toast(`${label} berhasil!`, 'success', 4000);
     // Reload dashboard to update setting states
     loadDashboard();
-  } catch (e) { toast(`❌ Gagal: ${e.message}`, 'error'); }
+  } catch (e) { toast(`Gagal: ${e.message}`, 'error'); }
 }
 
 async function toggleFix(feature) {
@@ -517,14 +518,14 @@ async function toggleFix(feature) {
   };
   
   const action = map[feature];
-  toast(`⚙️ Mengubah status ${card.querySelector('.fix-title').textContent}...`, 'info', 1500);
+  toast(`Mengubah status ${card.querySelector('.fix-title').textContent}...`, 'info', 1500);
   
   try {
     await api(`/api/fix/${action}`, 'POST', { serial: selectedDeviceSerial });
     card.classList.toggle('active', !isActive);
-    toast('✅ Berhasil diubah!', 'success', 2000);
+    toast('Berhasil diubah!', 'success', 2000);
   } catch (e) {
-    toast('❌ Gagal: ' + e.message, 'error');
+    toast('Gagal: ' + e.message, 'error');
   }
 }
 
@@ -571,7 +572,7 @@ async function loadApps(type = 'user', btn = null) {
     allApps = res.apps;
     renderApps(allApps);
   } catch (e) {
-    list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--red)">❌ Gagal memuat apps. Pastikan device terhubung.</div>';
+    list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--red)">Gagal memuat apps. Pastikan device terhubung.</div>';
   }
 }
 
@@ -912,14 +913,14 @@ function navigateBack() {
 function refreshFiles() { loadFiles(currentPath); }
 
 async function pullFile(remotePath) {
-  toast('⬇️ Mendownload file...', 'info');
-  try { const r = await api('/api/files/pull', 'POST', { remotePath, serial: selectedDeviceSerial }); toast(`✅ Disimpan ke Desktop: ${r.path.split('\\').pop()}`, 'success', 5000); }
+  toast('Mendownload file…', 'info');
+  try { const r = await api('/api/files/pull', 'POST', { remotePath, serial: selectedDeviceSerial }); toast(`Disimpan ke Desktop: ${r.path.split('\\').pop()}`, 'success', 5000); }
   catch (e) { toast('Gagal download: ' + e.message, 'error'); }
 }
 
 async function deleteFile(remotePath, name) {
   if (!confirm(`Hapus "${name}"?`)) return;
-  try { await api('/api/files/delete', 'DELETE', { remotePath, serial: selectedDeviceSerial }); toast(`🗑 "${name}" dihapus`, 'success'); refreshFiles(); }
+  try { await api('/api/files/delete', 'DELETE', { remotePath, serial: selectedDeviceSerial }); toast(`"${name}" dihapus`, 'success'); refreshFiles(); }
   catch (e) { toast('Gagal hapus: ' + e.message, 'error'); }
 }
 
@@ -1407,7 +1408,7 @@ async function launchScrcpy() {
     document.getElementById('btn-stop').classList.add('visible');
     document.getElementById('scrcpy-status-dot').classList.add('connected');
     document.getElementById('scrcpy-status-text').textContent = `Berjalan (PID: ${res.pid})`;
-    toast('✅ Scrcpy berhasil dijalankan!', 'success');
+    toast('Scrcpy berhasil dijalankan!', 'success');
   } catch (e) { toast('Gagal launch scrcpy: ' + e.message, 'error'); }
 }
 
@@ -1415,7 +1416,7 @@ async function registerWebcamDriver(action) {
   toast(`${action === 'install' ? 'Menginstal' : 'Menghapus'} Driver Webcam...`, 'info', 2000);
   try {
     const res = await api('/api/webcam/register', 'POST', { action });
-    if (res.success) toast(`✅ Driver Webcam berhasil ${action === 'install' ? 'diinstal' : 'dihapus'}!`, 'success', 5000);
+    if (res.success) toast(`Driver Webcam berhasil ${action === 'install' ? 'diinstal' : 'dihapus'}!`, 'success', 5000);
     else toast('Gagal: ' + res.error, 'error');
   } catch (e) { toast('Gagal: ' + e.message, 'error'); }
 }
@@ -1440,11 +1441,11 @@ async function testOBSConnection() {
   try {
     const res = await api('/api/obs/connect', 'POST');
     if (res.success) {
-      toast('✅ OBS terhubung!', 'success');
+      toast('OBS terhubung!', 'success');
       checkOBSStatus();
     }
   } catch (e) {
-    toast('❌ Gagal terhubung ke OBS: ' + e.message, 'error', 6000);
+    toast('Gagal terhubung ke OBS: ' + e.message, 'error', 6000);
     const txt = document.getElementById('obs-status-text');
     if (txt) txt.innerHTML = `<strong>Tidak terhubung</strong><br><span style="font-size:10px">Pastikan OBS Studio berjalan & WebSocket aktif</span>`;
   }
@@ -1458,7 +1459,7 @@ async function checkOBSStatus() {
     if (dot && txt) {
       if (res.connected) {
         dot.classList.add('connected');
-        txt.textContent = res.virtualCamActive ? '✅ Terhubung (Virtual Cam aktif)' : '✅ Terhubung';
+        txt.textContent = res.virtualCamActive ? 'Terhubung (Virtual Cam aktif)' : 'Terhubung';
         txt.style.color = 'var(--green)';
       } else {
         dot.classList.remove('connected');
@@ -1829,7 +1830,7 @@ async function saveSettings() {
   const interval = parseInt(document.getElementById('refresh-interval').value);
   try {
     await api('/api/settings', 'POST', { refreshInterval: interval });
-    toast('✅ Settings disimpan!', 'success');
+    toast('Settings disimpan!', 'success');
     setupDashboardAutoRefresh(interval);
   } catch (e) { toast('Gagal simpan: ' + e.message, 'error'); }
 }

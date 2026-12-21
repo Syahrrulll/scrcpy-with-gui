@@ -49,14 +49,14 @@ async function loadCameras() {
       `;
       console.log('[WEBCAM] No cameras detected, using fallback list');
       if (statusEl) {
-        statusEl.textContent = `⚠️ Ggal mendeteksi kamera HP ${serial}, menggunakan fallback list.`;
+        statusEl.textContent = `Gagal mendeteksi kamera HP ${serial}, menggunakan fallback list.`;
         statusEl.style.color = 'var(--red)';
       }
     }
   } catch (e) {
     console.error('Failed to load cameras:', e);
     if (statusEl) {
-      statusEl.textContent = `❌ Gagal: ${e.message}`;
+      statusEl.textContent = `Gagal: ${e.message}`;
       statusEl.style.color = 'var(--red)';
     }
   }
@@ -88,14 +88,14 @@ async function checkDriverStatus() {
 
 async function installDriver() {
   const btn = document.getElementById('btn-install-driver');
-  if (btn) btn.textContent = '⏳ Installing...';
+  if (btn) btn.textContent = 'Menginstal…';
   try {
     const res = await api('/api/webcam/register', 'POST', { action: 'install' });
-    toast(res.success ? '✅ Driver berhasil diinstall!' : '❌ ' + res.error, res.success ? 'success' : 'error', 4000);
+    toast(res.success ? 'Driver berhasil diinstall' : res.error, res.success ? 'success' : 'error', 4000);
     checkDriverStatus();
     loadSystemDrivers();
   } catch (e) {
-    toast('❌ Gagal install driver: ' + e.message, 'error', 5000);
+    toast('Gagal install driver: ' + e.message, 'error', 5000);
     if (btn) btn.innerHTML = '<i data-lucide="download"></i> Install Driver';
   } finally {
     if (btn) btn.innerHTML = '<i data-lucide="download"></i> Install Driver';
@@ -106,10 +106,10 @@ async function installDriver() {
 async function uninstallDriver() {
   try {
     const res = await api('/api/webcam/register', 'POST', { action: 'uninstall' });
-    toast(res.success ? '✅ Driver diuninstall' : '❌ ' + res.error, res.success ? 'info' : 'error', 3000);
+    toast(res.success ? 'Driver diuninstall' : res.error, res.success ? 'info' : 'error', 3000);
     checkDriverStatus();
     loadSystemDrivers();
-  } catch (e) { toast('❌ Gagal: ' + e.message, 'error'); }
+  } catch (e) { toast('Gagal: ' + e.message, 'error'); }
 }
 
 async function loadSystemDrivers() {
@@ -305,9 +305,9 @@ function sendWebcamUpdate() {
 function showWebcamUpdating() {
   const statusText = document.getElementById('webcam-status-text');
   if (statusText) {
-    statusText.textContent = '🔄 Updating...';
+    statusText.textContent = 'Updating...';
   }
-  toast('🔄 Updating webcam settings...', 'info');
+  toast('Updating webcam settings...', 'info');
 }
 
 // Hide updating indicator
@@ -373,7 +373,7 @@ if (typeof ws !== 'undefined') {
       
       if (data.type === 'webcam:updated') {
         hideWebcamUpdating();
-        toast('✅ Webcam updated successfully', 'success');
+        toast('Webcam updated successfully', 'success');
         
         // Refresh preview to show new settings
         const previewImg = document.getElementById('wc-preview-img');
@@ -384,7 +384,7 @@ if (typeof ws !== 'undefined') {
       
       if (data.type === 'webcam:error') {
         hideWebcamUpdating();
-        toast('❌ ' + data.message, 'error');
+        toast(data.message, 'error');
       }
       
       if (data.type === 'webcam:warning') {
