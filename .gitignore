@@ -1,0 +1,8 @@
+# Large binary (>100 MB GitHub limit) — kept locally on disk
+bin/ffmpeg/ffmpeg.exe
+
+# Node & build caches
+hub/node_modules/
+hub/__pycache__/
+mobile/build/
+mobile/.dart_tool/

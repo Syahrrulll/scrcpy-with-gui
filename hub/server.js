@@ -9,19 +9,49 @@ function getTempMkvPath() {
   return path.join(tmpDir, `scrcpy_webcam_${Date.now()}.mkv`);
 }
 const fs = require('fs');
+const net = require('net');
+const crypto = require('crypto');
 const http = require('http');
 const WebSocket = require('ws');
 const OBSWebSocket = require('obs-websocket-js').default;
 const virtualcamManager = require('./virtualcam-manager');
+const { UnifiedStreamEngine } = require('./stream-engine');
 
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
 const PORT = 3000;
-const ADB = path.join(__dirname, '..', 'adb.exe').replace(/\\/g, '/');
-const SCRCPY = path.join(__dirname, '..', 'scrcpy.exe').replace(/\\/g, '/');
+const BIN_SCRCPY = path.join(__dirname, '..', 'bin', 'scrcpy');
+const BIN_FFMPEG = path.join(__dirname, '..', 'bin', 'ffmpeg');
+const BIN_VCAM   = path.join(__dirname, '..', 'bin', 'vcam');
+const ADB = path.join(BIN_SCRCPY, 'adb.exe').replace(/\\/g, '/');
+const SCRCPY = path.join(BIN_SCRCPY, 'scrcpy.exe').replace(/\\/g, '/');
 let webcamClients = [];
+
+function resolveFfmpegPath() {
+  const candidates = [
+    process.env.FFMPEG_PATH,
+    path.join(BIN_FFMPEG, 'ffmpeg.exe'),
+    path.join(__dirname, 'ffmpeg.exe'),
+    path.join(__dirname, '..', 'ffmpeg.exe'),
+    'C:\\ffmpeg\\bin\\ffmpeg.exe',
+    'C:\\Program Files\\ffmpeg\\bin\\ffmpeg.exe',
+    'C:\\Program Files\\Softdeluxe\\Free Download Manager\\ffmpeg.exe',
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  try {
+    const out = execSync('where ffmpeg', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const first = out.split(/\r?\n/)[0]?.trim();
+    if (first && fs.existsSync(first)) return first;
+  } catch {}
+  return 'ffmpeg';
+}
+
+const FFMPEG = resolveFfmpegPath();
+console.log(`[FFMPEG] Resolved binary: ${FFMPEG}`);
 
 // ── OBS WebSocket Client ──────────────────────────────────────────────────────
 const OBS_CONFIG_FILE = path.join(__dirname, 'obs-config.json');
@@ -91,16 +121,97 @@ app.get('/favicon.ico', (req, res) => {
   res.send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#00d4ff"/><text x="50%" y="62%" font-size="18" text-anchor="middle" dominant-baseline="middle" fill="#000">⚡</text></svg>`);
 });
 
-// ── Helper: ADB ───────────────────────────────────────────────────────────────
+// ── Helper: ADB & Device Discovery ────────────────────────────────────────────
+const SAVED_DEVICES_FILE = path.join(__dirname, 'saved-devices.json');
+
+function loadSavedDevices() {
+  try {
+    const data = JSON.parse(fs.readFileSync(SAVED_DEVICES_FILE, 'utf8'));
+    return Array.isArray(data) ? data : [];
+  } catch { return []; }
+}
+
+function saveSavedDevices(list) {
+  try { fs.writeFileSync(SAVED_DEVICES_FILE, JSON.stringify(list, null, 2)); } catch {}
+}
+
+function upsertSavedDevice({ ip, port = 5555, model = 'Android Device', method = 'wifi' }) {
+  if (!ip) return;
+  const address = `${ip}:${port}`;
+  const list = loadSavedDevices().filter(d => d.address !== address && d.ip !== ip);
+  list.unshift({ address, ip, port: Number(port) || 5555, model: model || 'Android Device', method, lastConnected: new Date().toISOString() });
+  saveSavedDevices(list.slice(0, 12));
+}
+
 function adb(args, timeoutMs = 10000, serial = null) {
   return new Promise((resolve, reject) => {
     const cmd = serial ? `"${ADB}" -s ${serial} ${args}` : `"${ADB}" ${args}`;
-    exec(cmd, (err, stdout, stderr) => {
-      if (err && !stdout) return reject(stderr || err.message);
-      resolve(stdout.trim());
+    exec(cmd, { timeout: timeoutMs }, (err, stdout, stderr) => {
+      const out = (stdout || '').trim();
+      const errTxt = (stderr || '').trim();
+      if (err && !out) return reject(errTxt || err.message);
+      resolve(out || errTxt);
     });
   });
 }
+
+async function listAdbDevicesDetailed() {
+  const raw = await adb('devices -l', 8000);
+  const lines = raw.split(/\r?\n/).slice(1).filter(l => l.trim() && !l.startsWith('*'));
+  return lines.map(line => {
+    const parts = line.trim().split(/\s+/);
+    const serial = parts[0];
+    const state = parts[1] || 'unknown';
+    const meta = parts.slice(2).join(' ');
+    const modelMatch = meta.match(/model:([^\s]+)/);
+    const productMatch = meta.match(/product:([^\s]+)/);
+    const isWifi = /^\d+\.\d+\.\d+\.\d+:\d+$/.test(serial) || serial.includes('_adb-tls-connect');
+    const cleanModel = modelMatch ? modelMatch[1].replace(/_/g, ' ') : (productMatch ? productMatch[1].replace(/_/g, ' ') : serial);
+    return {
+      serial,
+      state,
+      type: isWifi ? 'wifi' : 'usb',
+      model: cleanModel,
+      ip: isWifi && serial.includes(':') ? serial.split(':')[0] : null,
+      port: isWifi && serial.includes(':') ? Number(serial.split(':')[1]) : null
+    };
+  });
+}
+
+async function getDeviceWifiIp(serial) {
+  // Method 1: parse `ip route` in Node (no grep/head needed on Android)
+  const routeRaw = await adb('shell ip route', 8000, serial).catch(() => '');
+  for (const line of routeRaw.split(/\r?\n/)) {
+    if (line.includes('wlan') || line.includes('src ')) {
+      const m = line.match(/src\s+(\d+\.\d+\.\d+\.\d+)/);
+      if (m && !m[1].startsWith('127.')) return m[1];
+    }
+  }
+  // Method 2: fallback `ip -f inet addr show wlan0`
+  const addrRaw = await adb('shell ip -f inet addr show wlan0', 8000, serial).catch(() => '');
+  const m2 = addrRaw.match(/inet\s+(\d+\.\d+\.\d+\.\d+)/);
+  if (m2 && !m2[1].startsWith('127.')) return m2[1];
+  return null;
+}
+
+async function discoverMdnsServices() {
+  const raw = await adb('mdns services', 8000).catch(() => '');
+  const pairing = [];
+  const connect = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('List of')) continue;
+    // Typical format: "adb-SERIAL-xyz   _adb-tls-connect._tcp.   192.168.1.14:41235"
+    const m = trimmed.match(/^(\S+)\s+(_adb-tls-(?:pairing|connect)\._tcp\.?)\s+(\d+\.\d+\.\d+\.\d+):(\d+)/);
+    if (!m) continue;
+    const entry = { name: m[1], service: m[2], ip: m[3], port: Number(m[4]), address: `${m[3]}:${m[4]}` };
+    if (m[2].includes('pairing')) pairing.push(entry);
+    else connect.push(entry);
+  }
+  return { pairing, connect };
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // ── Helper: broadcast WS ──────────────────────────────────────────────────────
 function broadcast(data) {
@@ -109,19 +220,21 @@ function broadcast(data) {
 }
 
 // ── Device Info ───────────────────────────────────────────────────────────────
-app.get('/api/device/status', async (req, res) => {});
+app.get('/api/device/status', async (req, res) => {
+  try {
+    const allDevices = await listAdbDevicesDetailed();
+    const devices = allDevices.filter(d => d.state === 'device');
+    res.json({ connected: devices.length > 0, devices, allDevices });
+  } catch { res.json({ connected: false, devices: [], allDevices: [] }); }
+});
 
-// List all connected ADB devices
+// List all connected ADB devices (rich metadata + unauthorized/offline visibility)
 app.get('/api/devices', async (req, res) => {
   try {
-    const raw = await adb('devices');
-    const lines = raw.split('\n').slice(1).filter(l => l.trim());
-    const devices = lines.map(line => {
-      const parts = line.trim().split(/\s+/);
-      return { serial: parts[0], state: parts[1] };
-    }).filter(d => d.state === 'device');
-    res.json({ devices });
-  } catch { res.json({ devices: [] }); }
+    const allDevices = await listAdbDevicesDetailed();
+    const devices = allDevices.filter(d => d.state === 'device');
+    res.json({ devices, allDevices });
+  } catch { res.json({ devices: [], allDevices: [] }); }
 });
 
 // Get available cameras for selected device
@@ -186,8 +299,8 @@ app.get('/api/device/info', async (req, res) => {
       // Display: wm size is the most reliable resolution source
       adb('shell wm size', 10000, serial).catch(() => ''),
       adb('shell settings get system screen_brightness', 10000, serial).catch(() => '0'),
-      adb('shell dumpsys input | grep SurfaceOrientation', 10000, serial).catch(() => ''),
-      adb('shell dumpsys audio | grep -E "STREAM_MUSIC:|STREAM_RING:|STREAM_ALARM:"', 10000, serial).catch(() => ''),
+      adb('shell dumpsys display', 10000, serial).catch(() => ''),
+      adb('shell dumpsys audio', 10000, serial).catch(() => ''),
       adb('shell uname -r', 10000, serial).catch(() => ''),
       adb('shell getprop ro.build.id', 10000, serial).catch(() => ''),
       adb('shell getprop ro.build.version.security_patch', 10000, serial).catch(() => '')
@@ -318,16 +431,21 @@ app.get('/api/device/info', async (req, res) => {
     const brightnessPct = Math.round((brightnessVal / 255) * 100);
     
     let orientation = 'portrait';
-    if (orientationRaw.includes('1') || orientationRaw.includes('3')) orientation = 'landscape';
+    const orientMatch = orientationRaw.match(/(?:mCurrentOrientation|SurfaceOrientation|orientation)\s*[:=]\s*(\d)/i);
+    if (orientMatch && (orientMatch[1] === '1' || orientMatch[1] === '3')) orientation = 'landscape';
     
-    // Parse audio volumes (0-15 scale typically)
+    // Parse audio volumes (0-15 scale typically) — parsed directly in Node (no Windows pipe)
     let volumeMusic = 0, volumeRing = 0, volumeAlarm = 0;
-    const musicMatch = audioVolumes.match(/STREAM_MUSIC:[^\n]*?(\d+)\s*\(speaker\)/);
-    const ringMatch = audioVolumes.match(/STREAM_RING:[^\n]*?(\d+)/);
-    const alarmMatch = audioVolumes.match(/STREAM_ALARM:[^\n]*?(\d+)/);
-    if (musicMatch) volumeMusic = parseInt(musicMatch[1]);
-    if (ringMatch) volumeRing = parseInt(ringMatch[1]);
-    if (alarmMatch) volumeAlarm = parseInt(alarmMatch[1]);
+    const parseStreamVol = (text, streamName) => {
+      const idx = text.indexOf(streamName);
+      if (idx === -1) return 0;
+      const chunk = text.slice(idx, idx + 450);
+      const spk = chunk.match(/(\d+)\s*\(speaker\)/i) || chunk.match(/Current:.*?:\s*(\d+)/i) || chunk.match(/index:\s*(\d+)/i);
+      return spk ? parseInt(spk[1], 10) : 0;
+    };
+    volumeMusic = parseStreamVol(audioVolumes, 'STREAM_MUSIC');
+    volumeRing = parseStreamVol(audioVolumes, 'STREAM_RING');
+    volumeAlarm = parseStreamVol(audioVolumes, 'STREAM_ALARM');
 
     res.json({
       brand: resolvedBrand, model: resolvedModel, android, sdk,
@@ -397,7 +515,8 @@ app.post('/api/action/screenshot', async (req, res) => {
 
 app.post('/api/action/brightness', async (req, res) => {
   const serial = req.body.serial || null;
-  const value = req.body.value || 128;
+  const rawVal = req.body.value !== undefined ? Number(req.body.value) : 128;
+  const value = Math.max(0, Math.min(255, Number.isFinite(rawVal) ? Math.round(rawVal) : 128));
   try {
     await adb(`shell settings put system screen_brightness ${value}`, 10000, serial);
     res.json({ success: true, brightness: value });
@@ -406,8 +525,9 @@ app.post('/api/action/brightness', async (req, res) => {
 
 app.post('/api/action/volume', async (req, res) => {
   const serial = req.body.serial || null;
-  const stream = req.body.stream || 'music';
-  const value = req.body.value || 10;
+  const stream = req.body.stream !== undefined ? req.body.stream : 3;
+  const rawVal = req.body.value !== undefined ? Number(req.body.value) : 5;
+  const value = Math.max(0, Math.min(30, Number.isFinite(rawVal) ? Math.round(rawVal) : 5));
   try {
     await adb(`shell media volume --stream ${stream} --set ${value}`, 10000, serial);
     res.json({ success: true, stream, volume: value });
@@ -480,9 +600,27 @@ app.post('/api/action/clear-cache', async (req, res) => {
 app.post('/api/action/copy-notification', async (req, res) => {
   const serial = req.body.serial || null;
   try {
-    const notif = await adb('shell dumpsys notification | grep -A 5 "NotificationRecord" | head -20', 10000, serial);
-    const cleaned = notif.replace(/\r/g, '').substring(0, 500);
-    res.json({ success: true, notification: cleaned, message: 'Notification data retrieved' });
+    const raw = await adb('shell dumpsys notification --noredact', 12000, serial)
+      .catch(() => adb('shell dumpsys notification', 12000, serial));
+    const lines = raw.split(/\r?\n/);
+    const items = [];
+    for (let i = 0; i < lines.length && items.length < 8; i++) {
+      const m = lines[i].match(/NotificationRecord\([^)]*pkg=([^\s)]+)/);
+      if (m) {
+        const pkg = m[1];
+        let title = '', text = '';
+        for (let j = i + 1; j < Math.min(i + 25, lines.length); j++) {
+          if (lines[j].includes('NotificationRecord(')) break;
+          const tm = lines[j].match(/android\.title=String\s*\(([^)]+)\)/);
+          const tx = lines[j].match(/android\.text=String\s*\(([^)]+)\)/);
+          if (tm && !title) title = tm[1];
+          if (tx && !text) text = tx[1];
+        }
+        items.push(title || text ? `[${pkg}] ${title}${text ? ': ' + text : ''}` : `[${pkg}]`);
+      }
+    }
+    const cleaned = items.length ? items.join('\n') : 'Tidak ada notifikasi aktif';
+    res.json({ success: true, notification: cleaned, message: items.length ? `${items.length} notifikasi disalin` : 'Tidak ada notifikasi aktif' });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
@@ -523,12 +661,219 @@ app.post('/api/action/restart-ui', async (req, res) => {
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
+// ── RAM Inspector & Deep RAM Cleaner ──────────────────────────────────────────
+function parseProcMeminfo(raw) {
+  const getKB = (key) => {
+    const m = raw.match(new RegExp(`^${key}:\\s*(\\d+)`, 'mi'));
+    return m ? parseInt(m[1], 10) : 0;
+  };
+  const totalKB = getKB('MemTotal');
+  const freeKB = getKB('MemFree');
+  const availKB = getKB('MemAvailable') || (freeKB + getKB('Buffers') + getKB('Cached'));
+  const buffersKB = getKB('Buffers');
+  const cachedKB = getKB('Cached') + getKB('SReclaimable');
+  const swapTotalKB = getKB('SwapTotal');
+  const swapFreeKB = getKB('SwapFree');
+  const usedKB = Math.max(0, totalKB - availKB);
+  const toMB = (kb) => Math.round(kb / 1024);
+  return {
+    totalMb: toMB(totalKB),
+    usedMb: toMB(usedKB),
+    availableMb: toMB(availKB),
+    freeMb: toMB(freeKB),
+    cachedMb: toMB(buffersKB + cachedKB),
+    swapTotalMb: toMB(swapTotalKB),
+    swapUsedMb: toMB(Math.max(0, swapTotalKB - swapFreeKB)),
+    usedPct: totalKB > 0 ? Math.round((usedKB / totalKB) * 100) : 0
+  };
+}
+
+function parseDumpsysMeminfo(raw, userPkgSet, foregroundPkg) {
+  const lines = raw.split(/\r?\n/);
+  const processes = [];
+  const oomSummary = [];
+  let section = null;
+  let currentOomGroup = null;
+
+  for (const line of lines) {
+    if (line.startsWith('Total PSS by process:')) { section = 'proc'; continue; }
+    if (line.startsWith('Total PSS by OOM adjustment:')) { section = 'oom'; continue; }
+    if (line.startsWith('Total PSS by category:')) { section = 'cat'; continue; }
+    if (line.startsWith('Total RAM:') || line.startsWith('Lost RAM:')) { section = 'summary'; continue; }
+
+    if (section === 'proc') {
+      // Example: "    412,520K: com.instagram.android (pid 12345 / activities)"
+      const m = line.match(/^\s*([\d,]+)K:\s+([^\s(]+)(?:\s*\(([^)]*)\))?/);
+      if (m) {
+        const kb = parseInt(m[1].replace(/,/g, ''), 10);
+        const procName = m[2].trim();
+        const detail = (m[3] || '').trim();
+        const pidMatch = detail.match(/pid\s+(\d+)/i);
+        const basePkg = procName.split(':')[0];
+        const isUserApp = userPkgSet.has(basePkg);
+        const isForeground = Boolean(foregroundPkg && basePkg === foregroundPkg);
+        const isProtected = !isUserApp || isForeground || /systemui|launcher|inputmethod|keyboard|adb|scrcpy/i.test(basePkg);
+        processes.push({
+          name: procName,
+          package: basePkg,
+          pid: pidMatch ? parseInt(pidMatch[1], 10) : null,
+          mb: Math.round(kb / 1024),
+          kb,
+          detail,
+          isUserApp,
+          isForeground,
+          canKill: isUserApp && !isProtected
+        });
+      }
+    } else if (section === 'oom') {
+      // Top-level OOM group line has 4 spaces, e.g. "  1,420,100K: Native"
+      const m = line.match(/^\s{1,4}([\d,]+)K:\s+([A-Za-z][^(:]+)$/);
+      if (m) {
+        const kb = parseInt(m[1].replace(/,/g, ''), 10);
+        currentOomGroup = { label: m[2].trim(), mb: Math.round(kb / 1024) };
+        oomSummary.push(currentOomGroup);
+      }
+    }
+  }
+
+  // Merge multi-process entries by base package only for summary stats, keep detailed list sorted
+  processes.sort((a, b) => b.kb - a.kb);
+  const userRamMb = processes.filter(p => p.isUserApp).reduce((s, p) => s + p.mb, 0);
+  const systemRamMb = processes.filter(p => !p.isUserApp).reduce((s, p) => s + p.mb, 0);
+
+  return {
+    topProcesses: processes.slice(0, 40),
+    oomSummary: oomSummary.filter(o => o.mb > 0).slice(0, 10),
+    userRamMb,
+    systemRamMb
+  };
+}
+
+async function getForegroundPackage(serial) {
+  const raw = await adb('shell dumpsys window displays', 8000, serial)
+    .catch(() => adb('shell dumpsys activity activities', 8000, serial))
+    .catch(() => '');
+  const m = raw.match(/mCurrentFocus=Window\{[^\}]*\s([a-zA-Z0-9._]+)\//)
+    || raw.match(/mResumedActivity:.*?\s([a-zA-Z0-9._]+)\//)
+    || raw.match(/topResumedActivity=.*?\s([a-zA-Z0-9._]+)\//);
+  return m ? m[1] : null;
+}
+
+app.get('/api/ram/analyze', async (req, res) => {
+  const serial = req.query.serial || null;
+  if (!serial) return res.status(400).json({ error: 'No device selected' });
+  try {
+    const [meminfoRaw, dumpsysRaw, userPkgsRaw, foregroundPkg] = await Promise.all([
+      adb('shell cat /proc/meminfo', 10000, serial),
+      adb('shell dumpsys meminfo', 25000, serial),
+      adb('shell pm list packages -3', 12000, serial).catch(() => ''),
+      getForegroundPackage(serial)
+    ]);
+
+    const userPkgSet = new Set(
+      userPkgsRaw.split(/\r?\n/)
+        .map(l => l.replace(/^package:/, '').trim())
+        .filter(Boolean)
+    );
+
+    const memory = parseProcMeminfo(meminfoRaw);
+    const parsed = parseDumpsysMeminfo(dumpsysRaw, userPkgSet, foregroundPkg);
+    res.json({
+      success: true,
+      serial,
+      foregroundPkg,
+      memory,
+      ...parsed
+    });
+  } catch (e) {
+    res.status(503).json({ success: false, error: e.toString() });
+  }
+});
+
+app.post('/api/ram/clean', async (req, res) => {
+  const serial = req.body.serial || req.query.serial || null;
+  const mode = req.body.mode === 'deep' ? 'deep' : 'smart';
+  const explicitPackages = Array.isArray(req.body.packages) ? req.body.packages : null;
+  if (!serial) return res.status(400).json({ success: false, error: 'No device selected' });
+
+  try {
+    const beforeRaw = await adb('shell cat /proc/meminfo', 10000, serial);
+    const before = parseProcMeminfo(beforeRaw);
+    const stoppedApps = [];
+
+    // Step 1: Safe background process cleanup (all modes)
+    await adb('shell am kill-all', 12000, serial).catch(() => {});
+
+    // Step 2: Deep mode or explicit package list -> force-stop heavy non-foreground user apps
+    if (mode === 'deep' || (explicitPackages && explicitPackages.length > 0)) {
+      let targets = explicitPackages;
+      if (!targets) {
+        const [dumpsysRaw, userPkgsRaw, foregroundPkg] = await Promise.all([
+          adb('shell dumpsys meminfo', 25000, serial).catch(() => ''),
+          adb('shell pm list packages -3', 12000, serial).catch(() => ''),
+          getForegroundPackage(serial)
+        ]);
+        const userPkgSet = new Set(userPkgsRaw.split(/\r?\n/).map(l => l.replace(/^package:/, '').trim()).filter(Boolean));
+        const parsed = parseDumpsysMeminfo(dumpsysRaw, userPkgSet, foregroundPkg);
+        const uniquePkgs = new Set();
+        parsed.topProcesses.forEach(p => {
+          if (p.canKill && p.mb >= 20) uniquePkgs.add(p.package);
+        });
+        targets = [...uniquePkgs];
+      }
+
+      for (const pkg of targets) {
+        if (!/^[a-zA-Z0-9._-]+$/.test(pkg)) continue;
+        try {
+          await adb(`shell am force-stop ${pkg}`, 8000, serial);
+          stoppedApps.push(pkg);
+        } catch {}
+      }
+    }
+
+    // Step 3: Trim app caches (non-root safe)
+    await adb('shell pm trim-caches 1024M', 15000, serial).catch(() => {});
+    await sleep(1200);
+
+    const afterRaw = await adb('shell cat /proc/meminfo', 10000, serial);
+    const after = parseProcMeminfo(afterRaw);
+    const freedMb = Math.max(0, after.availableMb - before.availableMb);
+
+    res.json({
+      success: true,
+      mode,
+      before,
+      after,
+      freedMb,
+      stoppedApps,
+      stoppedCount: stoppedApps.length,
+      message: freedMb > 0
+        ? `RAM dibersihkan: +${freedMb} MB tersedia (${stoppedApps.length} app dihentikan)`
+        : `Background cache dibersihkan (${stoppedApps.length} app dihentikan; tersedia ${after.availableMb} MB)`
+    });
+  } catch (e) {
+    res.status(503).json({ success: false, error: e.toString() });
+  }
+});
+
 app.post('/api/action/clean-ram', async (req, res) => {
   const serial = req.body.serial || null;
   try {
+    const beforeRaw = await adb('shell cat /proc/meminfo', 10000, serial).catch(() => '');
+    const before = beforeRaw ? parseProcMeminfo(beforeRaw) : null;
     await adb('shell am kill-all', 10000, serial);
-    try { await adb('shell pm trim-caches 999G', 10000, serial); } catch {} // best-effort cache trim
-    res.json({ success: true, message: 'RAM cleaned & background apps killed' });
+    await adb('shell pm trim-caches 1024M', 12000, serial).catch(() => {});
+    await sleep(900);
+    const afterRaw = await adb('shell cat /proc/meminfo', 10000, serial).catch(() => '');
+    const after = afterRaw ? parseProcMeminfo(afterRaw) : null;
+    const freedMb = (before && after) ? Math.max(0, after.availableMb - before.availableMb) : 0;
+    res.json({
+      success: true,
+      freedMb,
+      message: freedMb > 0
+        ? `RAM dibersihkan: +${freedMb} MB bebas (tersedia ${after.availableMb} MB)`
+        : 'Background apps & cache dibersihkan (buka tab RAM Cleaner untuk Deep Clean)'
+    });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
@@ -573,23 +918,18 @@ app.post('/api/action/keyevent', async (req, res) => {
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
-app.post('/api/action/brightness', async (req, res) => {
-  const { value } = req.body;
-  try { await adb(`shell settings put system screen_brightness ${value}`); res.json({ success: true }); }
-  catch (e) { res.status(503).json({ error: e.toString() }); }
-});
-
-app.post('/api/action/volume', async (req, res) => {
-  const { stream, value } = req.body;
-  try { await adb(`shell media volume --stream ${stream} --set ${value}`); res.json({ success: true }); }
-  catch (e) { res.status(503).json({ error: e.toString() }); }
-});
-
 app.post('/api/action/text', async (req, res) => {
   const { text } = req.body;
+  const serial = req.body.serial || req.query.serial || null;
+  if (!text) return res.status(400).json({ error: 'Text is empty' });
   try {
-    const escaped = text.replace(/ /g, '%s').replace(/'/g, "\\'");
-    await adb(`shell input text "${escaped}"`);
+    const escaped = String(text)
+      .replace(/\\/g, '\\\\')
+      .replace(/"/g, '\\"')
+      .replace(/\$/g, '\\$')
+      .replace(/`/g, '\\`')
+      .replace(/ /g, '%s');
+    await adb(`shell input text "${escaped}"`, 10000, serial);
     res.json({ success: true });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
@@ -598,24 +938,31 @@ app.post('/api/action/text', async (req, res) => {
 let recordProcess = null;
 app.post('/api/action/record/start', async (req, res) => {
   if (recordProcess) return res.json({ success: false, message: 'Already recording' });
+  const serial = req.body.serial || req.query.serial || null;
   const ts = Date.now();
   const remote = `/sdcard/scrcpyhub_rec_${ts}.mp4`;
   try {
-    recordProcess = { ts, remote, proc: spawn(ADB, ['shell', 'screenrecord', '--bit-rate', '4M', remote]) };
+    const spawnArgs = serial
+      ? ['-s', serial, 'shell', 'screenrecord', '--bit-rate', '4M', remote]
+      : ['shell', 'screenrecord', '--bit-rate', '4M', remote];
+    recordProcess = { ts, remote, serial, proc: spawn(ADB, spawnArgs) };
     res.json({ success: true, remote });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.post('/api/action/record/stop', async (req, res) => {
   if (!recordProcess) return res.json({ success: false, message: 'Not recording' });
-  const { ts, remote } = recordProcess;
-  recordProcess.proc.kill('SIGINT');
+  const { ts, remote, serial } = recordProcess;
+  const targetSerial = serial || req.body.serial || null;
+  // Gracefully send SIGINT inside Android so MP4 moov atom finalizes cleanly
+  await adb('shell pkill -2 screenrecord', 6000, targetSerial).catch(() => {});
+  try { recordProcess.proc.kill(); } catch {}
   recordProcess = null;
-  await new Promise(r => setTimeout(r, 2000));
+  await sleep(1800);
   try {
     const local = path.join(os.homedir(), 'Desktop', `recording_${ts}.mp4`);
-    await adb(`pull "${remote}" "${local}"`);
-    await adb(`shell rm "${remote}"`);
+    await adb(`pull "${remote}" "${local}"`, 30000, targetSerial);
+    await adb(`shell rm "${remote}"`, 10000, targetSerial).catch(() => {});
     res.json({ success: true, path: local });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
@@ -744,25 +1091,56 @@ app.post('/api/apps/:pkg/clear', async (req, res) => {
 
 app.post('/api/apps/install', async (req, res) => {
   const { apkPath, serial } = req.body;
-  try { const result = await adb(`install -r "${apkPath}"`, 30000, serial); res.json({ success: true, result }); }
+  if (!apkPath) return res.status(400).json({ error: 'Path APK kosong' });
+  try { const result = await adb(`install -r "${apkPath}"`, 60000, serial); res.json({ success: true, result }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
+});
+
+// Browser-compatible raw binary APK upload & install (works in Chrome/Edge without Electron file.path)
+app.post('/api/apps/install-upload', (req, res) => {
+  const serial = req.headers['x-serial'] ? String(req.headers['x-serial']) : null;
+  const origName = path.basename(String(req.headers['x-filename'] || 'upload.apk')).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const tmpApk = path.join(os.tmpdir(), `scrcpyhub_${Date.now()}_${origName}`);
+  const out = fs.createWriteStream(tmpApk);
+
+  req.pipe(out);
+  out.on('finish', async () => {
+    try {
+      const result = await adb(`install -r "${tmpApk}"`, 90000, serial);
+      try { fs.unlinkSync(tmpApk); } catch {}
+      const ok = /success/i.test(result);
+      if (!ok) return res.status(400).json({ success: false, error: result || 'APK install gagal' });
+      res.json({ success: true, result });
+    } catch (e) {
+      try { fs.unlinkSync(tmpApk); } catch {}
+      res.status(503).json({ success: false, error: e.toString() });
+    }
+  });
+  out.on('error', (err) => {
+    try { fs.unlinkSync(tmpApk); } catch {}
+    res.status(500).json({ success: false, error: err.message });
+  });
 });
 
 // ── File Manager ──────────────────────────────────────────────────────────────
 app.get('/api/files', async (req, res) => {
-  const dir = req.query.path || '/sdcard';
+  const dir = (req.query.path || '/sdcard').replace(/\/+/g, '/');
+  const lsDir = dir.endsWith('/') ? dir : `${dir}/`;
   const serial = req.query.serial || null;
   try {
-    const raw = await adb(`shell ls -la "${dir}" 2>/dev/null`, 15000, serial);
-    const entries = raw.split('\n').filter(l => l.trim() && !l.startsWith('total')).map(line => {
-      const parts = line.trim().split(/\s+/);
-      if (parts.length < 8) return null;
-      const isDir = line.startsWith('d');
-      const isLink = line.startsWith('l');
-      const size = parseInt(parts[4]) || 0;
-      const name = parts.slice(7).join(' ').split(' -> ')[0];
-      if (name === '.' || name === '..') return null;
-      return { name, isDir, isLink, size, perms: parts[0], date: `${parts[5]} ${parts[6]}` };
+    const raw = await adb(`shell ls -la "${lsDir}"`, 15000, serial);
+    const entries = raw.split(/\r?\n/).filter(l => l.trim() && !l.startsWith('total')).map(line => {
+      // Handles both 8-col (toybox: perms links user group size date time name) and 7-col formats
+      const m = line.match(/^([dlcbps-][rwxstST-]{9}\S*)\s+\d+\s+\S+\s+\S+\s+(\d+)\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}|\S+\s+\d+\s+[\d:]+)\s+(.+)$/);
+      if (!m) return null;
+      const perms = m[1];
+      const isLink = perms.startsWith('l');
+      const isDir = perms.startsWith('d') || isLink;
+      const size = parseInt(m[2], 10) || 0;
+      const date = m[3];
+      const name = m[4].split(' -> ')[0].trim();
+      if (!name || name === '.' || name === '..') return null;
+      return { name, isDir, isLink, size, perms, date };
     }).filter(Boolean).sort((a,b) => {
       if (a.isDir && !b.isDir) return -1;
       if (!a.isDir && b.isDir) return 1;
@@ -786,43 +1164,359 @@ app.delete('/api/files/delete', async (req, res) => {
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
-// ── Wireless ADB ──────────────────────────────────────────────────────────────
+// ── File Preview & Cached Thumbnail Engine (Images, Videos, Audio, Text, PDF) ──
+const PREVIEW_CACHE_DIR = path.join(os.tmpdir(), 'scrcpyhub_preview_cache');
+const THUMB_CACHE_DIR = path.join(os.tmpdir(), 'scrcpyhub_thumb_cache');
+try { fs.mkdirSync(PREVIEW_CACHE_DIR, { recursive: true }); } catch {}
+try { fs.mkdirSync(THUMB_CACHE_DIR, { recursive: true }); } catch {}
+
+const PREVIEW_MIME = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp', '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mkv': 'video/x-matroska', '.3gp': 'video/3gpp',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.flac': 'audio/flac',
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.xml': 'text/plain; charset=utf-8', '.prop': 'text/plain; charset=utf-8',
+  '.sh': 'text/plain; charset=utf-8', '.js': 'text/plain; charset=utf-8', '.css': 'text/plain; charset=utf-8', '.html': 'text/plain; charset=utf-8'
+};
+
+function adbPullFileDirect(remotePath, localPath, serial, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
+    const args = [];
+    if (serial) args.push('-s', serial);
+    args.push('pull', remotePath, localPath);
+    const p = spawn(ADB, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let err = '';
+    let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; try { p.kill(); } catch {} reject(new Error('ADB pull timeout')); } }, timeoutMs);
+    p.stderr.on('data', d => { err += d.toString(); });
+    p.on('exit', code => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (code === 0 && fs.existsSync(localPath)) resolve(localPath);
+      else reject(new Error(err.trim() || `adb pull failed (${code})`));
+    });
+    p.on('error', e => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      reject(e);
+    });
+  });
+}
+
+function pruneCacheDir(dir, maxFiles = 80) {
+  try {
+    const items = fs.readdirSync(dir).map(name => {
+      const full = path.join(dir, name);
+      try { return { full, mtime: fs.statSync(full).mtimeMs }; } catch { return null; }
+    }).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
+    for (let i = maxFiles; i < items.length; i++) {
+      try { fs.unlinkSync(items[i].full); } catch {}
+    }
+  } catch {}
+}
+
+// Concurrency limiter (max 3 parallel ADB thumbnail pulls so large DCIM folders stay snappy!)
+let thumbActive = 0;
+const thumbQueue = [];
+function runThumbJob(fn) {
+  return new Promise((resolve, reject) => {
+    const execNext = () => {
+      thumbActive++;
+      Promise.resolve().then(fn).then(resolve, reject).finally(() => {
+        thumbActive--;
+        if (thumbQueue.length) thumbQueue.shift()();
+      });
+    };
+    if (thumbActive < 3) execNext();
+    else thumbQueue.push(execNext);
+  });
+}
+
+app.get('/api/files/preview', async (req, res) => {
+  const remotePath = req.query.path;
+  const serial = req.query.serial || null;
+  const sizeHint = req.query.size || '';
+  if (!remotePath) return res.status(400).json({ error: 'Missing path' });
+
+  const ext = path.extname(remotePath).toLowerCase();
+  const mime = PREVIEW_MIME[ext] || 'application/octet-stream';
+  const key = crypto.createHash('md5').update(`${serial || ''}:${remotePath}:${sizeHint}`).digest('hex');
+  const cachedFile = path.join(PREVIEW_CACHE_DIR, `${key}${ext || '.bin'}`);
+
+  try {
+    if (!fs.existsSync(cachedFile)) {
+      await adbPullFileDirect(remotePath, cachedFile, serial, 45000);
+      pruneCacheDir(PREVIEW_CACHE_DIR, 45);
+    }
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.sendFile(cachedFile);
+  } catch (e) {
+    res.status(503).json({ error: e.message || String(e) });
+  }
+});
+
+app.get('/api/files/thumb', async (req, res) => {
+  const remotePath = req.query.path;
+  const serial = req.query.serial || null;
+  const sizeHint = req.query.size || '';
+  if (!remotePath) return res.status(400).end();
+
+  const ext = path.extname(remotePath).toLowerCase();
+  const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'].includes(ext);
+  const isVideo = ['.mp4', '.webm', '.mov', '.mkv', '.3gp'].includes(ext);
+  if (!isImage && !isVideo) return res.status(415).end();
+
+  const key = crypto.createHash('md5').update(`${serial || ''}:${remotePath}:${sizeHint}`).digest('hex');
+  const thumbFile = path.join(THUMB_CACHE_DIR, `${key}.jpg`);
+
+  if (fs.existsSync(thumbFile)) {
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.sendFile(thumbFile);
+  }
+
+  try {
+    await runThumbJob(async () => {
+      if (fs.existsSync(thumbFile)) return;
+      const tmpSrc = path.join(PREVIEW_CACHE_DIR, `${key}${ext}`);
+      if (!fs.existsSync(tmpSrc)) {
+        await adbPullFileDirect(remotePath, tmpSrc, serial, 30000);
+      }
+      const ff = resolveFfmpegPath();
+      await new Promise((resolve, reject) => {
+        const ffArgs = isVideo
+          ? ['-hide_banner', '-loglevel', 'error', '-ss', '00:00:00.5', '-i', tmpSrc, '-frames:v', '1', '-vf', 'scale=280:-2:force_original_aspect_ratio=decrease', '-q:v', '5', '-y', thumbFile]
+          : ['-hide_banner', '-loglevel', 'error', '-i', tmpSrc, '-frames:v', '1', '-vf', 'scale=280:-2:force_original_aspect_ratio=decrease', '-q:v', '5', '-y', thumbFile];
+        const p = spawn(ff, ffArgs, { stdio: ['ignore', 'ignore', 'pipe'] });
+        const timer = setTimeout(() => { try { p.kill(); } catch {} reject(new Error('thumb timeout')); }, 10000);
+        p.on('exit', code => {
+          clearTimeout(timer);
+          if (code === 0 && fs.existsSync(thumbFile)) resolve();
+          else if (isImage && fs.existsSync(tmpSrc)) {
+            // Fallback to serving source image directly if ffmpeg failed on exotic format
+            try { fs.copyFileSync(tmpSrc, thumbFile); resolve(); } catch (e) { reject(e); }
+          } else reject(new Error(`ffmpeg thumb failed (${code})`));
+        });
+        p.on('error', e => { clearTimeout(timer); reject(e); });
+      });
+      pruneCacheDir(THUMB_CACHE_DIR, 200);
+      pruneCacheDir(PREVIEW_CACHE_DIR, 45);
+    });
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.sendFile(thumbFile);
+  } catch {
+    res.status(404).end();
+  }
+});
+
+// ── Wireless ADB & Smart Connect ──────────────────────────────────────────────
 app.post('/api/wireless/enable', async (req, res) => {
   const serial = req.body.serial || req.query.serial || null;
   try {
     await adb('tcpip 5555', 10000, serial);
-    const ipRaw = await adb('shell ip route | grep wlan | head -1', 10000, serial).catch(() => '');
-    const ipMatch = ipRaw.match(/src (\d+\.\d+\.\d+\.\d+)/);
-    const ip = ipMatch ? ipMatch[1] : null;
+    await sleep(1200);
+    const ip = await getDeviceWifiIp(serial);
     res.json({ success: true, ip, port: 5555 });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
-app.post('/api/wireless/connect', async (req, res) => {
-  const { ip, port } = req.body;
+// 1-Click USB -> Wi-Fi Auto-Switch (tcpip 5555 + detect IP + auto adb connect + save)
+app.post('/api/wireless/auto-switch', async (req, res) => {
   try {
-    const result = await adb(`connect ${ip}:${port||5555}`, 15000);
-    res.json({ success: result.includes('connected'), result });
+    const all = await listAdbDevicesDetailed();
+    const readyUsb = all.filter(d => d.state === 'device' && d.type === 'usb');
+    const targetSerial = req.body.serial || (readyUsb[0] && readyUsb[0].serial);
+    if (!targetSerial) {
+      return res.status(400).json({ error: 'Tidak ada perangkat USB yang terhubung. Colokkan kabel USB dulu atau gunakan mode Pairing Tanpa Kabel.' });
+    }
+    const targetDev = all.find(d => d.serial === targetSerial);
+    const ip = await getDeviceWifiIp(targetSerial);
+    if (!ip) {
+      return res.status(400).json({ error: 'IP Wi-Fi HP tidak terdeteksi. Pastikan HP sudah terhubung ke jaringan Wi-Fi yang sama dengan PC.' });
+    }
+    await adb('tcpip 5555', 10000, targetSerial);
+    await sleep(1800);
+    const connectOut = await adb(`connect ${ip}:5555`, 15000);
+    const ok = connectOut.toLowerCase().includes('connected');
+    if (ok) {
+      upsertSavedDevice({ ip, port: 5555, model: targetDev?.model || 'Android Device', method: 'usb-switch' });
+    }
+    res.json({
+      success: ok,
+      ip,
+      port: 5555,
+      serial: `${ip}:5555`,
+      model: targetDev?.model || 'Android Device',
+      result: connectOut
+    });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
+// Auto-discover Wireless Debugging devices via ADB mDNS (Android 11+)
+app.get('/api/wireless/discover', async (req, res) => {
+  try {
+    const found = await discoverMdnsServices();
+    res.json({ success: true, ...found });
+  } catch (e) { res.status(503).json({ success: false, pairing: [], connect: [], error: e.toString() }); }
+});
+
+// Android 11+ Wireless Debugging Pairing (no USB required!)
+app.post('/api/wireless/pair', async (req, res) => {
+  try {
+    let { address, ip, port, code } = req.body || {};
+    if (address && address.includes(':')) {
+      const [h, p] = address.trim().split(':');
+      ip = ip || h;
+      port = port || p;
+    }
+    const cleanIp = String(ip || '').trim();
+    const cleanPort = String(port || '').trim();
+    const cleanCode = String(code || '').replace(/\s+/g, '').trim();
+    if (!/^\d+\.\d+\.\d+\.\d+$/.test(cleanIp) || !/^\d+$/.test(cleanPort)) {
+      return res.status(400).json({ error: 'Format IP:Port pairing tidak valid (contoh: 192.168.1.14:37429).' });
+    }
+    if (!/^\d{6}$/.test(cleanCode)) {
+      return res.status(400).json({ error: 'Kode pairing harus 6 digit angka dari menu Wireless Debugging HP.' });
+    }
+
+    const pairOut = await adb(`pair ${cleanIp}:${cleanPort} ${cleanCode}`, 20000);
+    const paired = pairOut.toLowerCase().includes('successfully paired');
+    if (!paired) {
+      return res.status(400).json({ success: false, error: pairOut || 'Pairing gagal. Pastikan kode 6 digit & port pairing masih aktif.' });
+    }
+
+    // Try to auto-discover the connect port for the same IP via mDNS
+    await sleep(1000);
+    let autoConnected = false;
+    let connectAddress = null;
+    let connectOut = '';
+    const mdns = await discoverMdnsServices();
+    const match = mdns.connect.find(s => s.ip === cleanIp);
+    if (match) {
+      connectOut = await adb(`connect ${match.address}`, 15000).catch(e => String(e));
+      autoConnected = connectOut.toLowerCase().includes('connected');
+      if (autoConnected) {
+        connectAddress = match.address;
+        const devs = await listAdbDevicesDetailed().catch(() => []);
+        const d = devs.find(x => x.serial === match.address);
+        upsertSavedDevice({ ip: match.ip, port: match.port, model: d?.model || 'Android Device', method: 'pairing' });
+      }
+    }
+
+    res.json({
+      success: true,
+      paired: true,
+      autoConnected,
+      connectAddress,
+      pairResult: pairOut,
+      connectResult: connectOut
+    });
+  } catch (e) { res.status(503).json({ success: false, error: e.toString() }); }
+});
+
+app.post('/api/wireless/connect', async (req, res) => {
+  try {
+    let { address, ip, port } = req.body || {};
+    if (address) {
+      const trimmed = String(address).trim();
+      if (trimmed.includes(':')) {
+        const [h, p] = trimmed.split(':');
+        ip = h; port = p;
+      } else {
+        ip = trimmed; port = port || 5555;
+      }
+    }
+    const cleanIp = String(ip || '').trim();
+    const cleanPort = Number(port) || 5555;
+    if (!cleanIp) return res.status(400).json({ success: false, error: 'Masukkan IP address perangkat.' });
+
+    const target = `${cleanIp}:${cleanPort}`;
+    const result = await adb(`connect ${target}`, 15000);
+    const ok = result.toLowerCase().includes('connected');
+    if (ok) {
+      const devs = await listAdbDevicesDetailed().catch(() => []);
+      const found = devs.find(d => d.serial === target);
+      upsertSavedDevice({ ip: cleanIp, port: cleanPort, model: found?.model || 'Android Device', method: 'manual' });
+    }
+    res.json({ success: ok, serial: target, result });
+  } catch (e) { res.status(503).json({ success: false, error: e.toString() }); }
+});
+
 app.post('/api/wireless/disconnect', async (req, res) => {
-  const { ip, port } = req.body;
-  try { const r = await adb(`disconnect ${ip}:${port||5555}`); res.json({ success: true, result: r }); }
-  catch (e) { res.status(503).json({ error: e.toString() }); }
+  const { serial, ip, port } = req.body || {};
+  try {
+    const target = serial || (ip ? `${ip}:${port || 5555}` : '');
+    const r = target ? await adb(`disconnect ${target}`, 10000) : await adb('disconnect', 10000);
+    res.json({ success: true, result: r });
+  } catch (e) { res.status(503).json({ error: e.toString() }); }
+});
+
+app.get('/api/wireless/saved', (req, res) => {
+  res.json({ devices: loadSavedDevices() });
+});
+
+app.delete('/api/wireless/saved/:address', (req, res) => {
+  const addr = decodeURIComponent(req.params.address);
+  saveSavedDevices(loadSavedDevices().filter(d => d.address !== addr));
+  res.json({ success: true });
+});
+
+app.post('/api/adb/restart', async (req, res) => {
+  try {
+    await adb('kill-server', 8000).catch(() => {});
+    await sleep(600);
+    await adb('start-server', 10000);
+    const allDevices = await listAdbDevicesDetailed().catch(() => []);
+    res.json({ success: true, devices: allDevices.filter(d => d.state === 'device'), allDevices });
+  } catch (e) { res.status(503).json({ success: false, error: e.toString() }); }
+});
+
+app.post('/api/adb/kill', async (req, res) => {
+  try {
+    await adb('kill-server', 8000);
+    res.json({ success: true });
+  } catch (e) { res.status(503).json({ success: false, error: e.toString() }); }
 });
 
 // ── Scrcpy ────────────────────────────────────────────────────────────────────
 let scrcpyProcess = null;
 let ffmpegWebcamProcess = null;
+let ffmpegVcamProcess = null;
+let vcamBridgeProcess = null;
+
+let webcamPipeServer = null;
+function killAllWebcamSubprocesses() {
+  if (webcamPipeServer) { try { webcamPipeServer.close(); } catch {} webcamPipeServer = null; }
+  if (scrcpyProcess) { try { scrcpyProcess.kill(); } catch {} scrcpyProcess = null; }
+  if (ffmpegWebcamProcess) { try { ffmpegWebcamProcess.kill(); } catch {} ffmpegWebcamProcess = null; }
+  if (ffmpegVcamProcess) { try { ffmpegVcamProcess.kill(); } catch {} ffmpegVcamProcess = null; }
+  if (vcamBridgeProcess) { try { vcamBridgeProcess.kill(); } catch {} vcamBridgeProcess = null; }
+}
+
+function buildWebcamFilterChain(opts) {
+  const filters = [];
+  if (opts.flipHorizontal || opts.flipH) filters.push('hflip');
+  if (opts.flipVertical || opts.flipV) filters.push('vflip');
+  const z = Number(opts.zoom || 1.0);
+  if (z > 1.01) {
+    filters.push(`scale=iw*${z}:ih*${z}`);
+    filters.push(`crop=iw/${z}:ih/${z}`);
+  }
+  return filters;
+}
 
 app.post('/api/scrcpy/start', async (req, res) => {
   if (global.stopWebcamStream) {
     global.stopWebcamStream();
     global.stopWebcamStream = null;
   }
-  if (scrcpyProcess) { try { scrcpyProcess.kill(); } catch {} scrcpyProcess = null; }
-  if (ffmpegWebcamProcess) { try { ffmpegWebcamProcess.kill(); } catch {} ffmpegWebcamProcess = null; }
+  killAllWebcamSubprocesses();
   
   const opts = req.body;
   const args = [];
@@ -841,7 +1535,8 @@ app.post('/api/scrcpy/start', async (req, res) => {
     // Phase 1.2: Camera detection and fallback logic
     let cameraId = opts.cameraId !== undefined ? opts.cameraId : 0;
     try {
-      const cameraListCmd = `${SCRCPY} --video-source=camera --serial=${opts.deviceSerial || ''} --list-cameras 2>&1`;
+      const serialFlag = opts.deviceSerial ? `--serial "${opts.deviceSerial}"` : '';
+      const cameraListCmd = `"${SCRCPY}" --video-source=camera ${serialFlag} --list-cameras 2>&1`;
       const cameraList = await new Promise((resolve, reject) => {
         exec(cameraListCmd, { timeout: 5000 }, (err, stdout, stderr) => {
           if (err && !stdout && !stderr) return reject(err);
@@ -870,7 +1565,6 @@ app.post('/api/scrcpy/start', async (req, res) => {
       args.push('--no-window');  // Headless mode (default)
     }
     if (opts.deviceSerial) args.push('--serial', opts.deviceSerial);
-    args.push('--record=-', '--record-format=mkv');
 
     try {
       // Phase 1.1: Check and grant camera permission to prevent disconnection
@@ -893,92 +1587,142 @@ app.post('/api/scrcpy/start', async (req, res) => {
       let reconnectTimer = null;
       let cameraCrashCount = 0;
       let usingFallback = false;
-      
-      // Auto-reconnect: restart BOTH scrcpy and ffmpeg when camera stream fails/disconnects
+      const vcamMethod = opts.method || virtualcamManager.getMethod() || 'obs-driver';
+      const [outW, outH] = String(camSize).split('x').map(n => parseInt(n, 10) || 720);
+      const vcamW = outW || 1280;
+      const vcamH = outH || 720;
+      const vcamFps = Math.max(15, Math.min(60, parseInt(camFps, 10) || 30));
+      const baseFilters = buildWebcamFilterChain(opts);
+
       function startWebcamPipeline() {
         if (!webcamActive) return;
-        console.log('[WEBCAM] Spawning scrcpy + ffmpeg streaming pipeline...');
-        
-        // 1. Spawn ffmpeg
-        ffmpegWebcamProcess = spawn('ffmpeg', [
-          '-loglevel', 'warning',
-          '-f', 'matroska', '-i', 'pipe:0',
-          '-f', 'mpjpeg', '-q:v', '3', '-r', '12',
-          'pipe:1'
-        ], { stdio: ['pipe', 'pipe', 'pipe'] });
-        
-        // Stream MJPEG frames to all browser preview clients
+        console.log(`[WEBCAM] Spawning scrcpy + NamedPipe + ffmpeg (${FFMPEG}) pipeline [method=${vcamMethod}]...`);
+
+        // 1. Spawn ffmpeg for Browser MJPEG preview (yuvj420p required for FFmpeg 7/8/9 mjpeg!)
+        const previewArgs = ['-hide_banner', '-loglevel', 'warning', '-f', 'matroska', '-i', 'pipe:0'];
+        if (baseFilters.length) previewArgs.push('-vf', baseFilters.join(','));
+        previewArgs.push('-pix_fmt', 'yuvj420p', '-f', 'mpjpeg', '-q:v', '4', '-r', '15', 'pipe:1');
+
+        ffmpegWebcamProcess = spawn(FFMPEG, previewArgs, { stdio: ['pipe', 'pipe', 'pipe'] });
         ffmpegWebcamProcess.stdout.on('data', chunk => {
           webcamClients.forEach(c => { try { c.write(chunk); } catch {} });
         });
-        
-        ffmpegWebcamProcess.stderr.on('data', d => process.stdout.write(`[ffmpeg-webcam]: ${d}`));
-        
-        // 2. Spawn scrcpy
-        scrcpyProcess = spawn(SCRCPY, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-        
-        // Write scrcpy video output directly to ffmpeg stdin
-        scrcpyProcess.stdout.on('data', chunk => {
-          if (ffmpegWebcamProcess && ffmpegWebcamProcess.stdin && !ffmpegWebcamProcess.stdin.destroyed) {
-            try { ffmpegWebcamProcess.stdin.write(chunk); } catch {}
+        ffmpegWebcamProcess.stderr.on('data', d => process.stdout.write(`[ffmpeg-preview]: ${d}`));
+
+        // 1b. Spawn Standalone DirectShow Virtual Camera feeder (no OBS Studio required!)
+        if (vcamMethod === 'obs-driver') {
+          const bridgePath = path.join(__dirname, 'scripts', 'vcam-bridge.py');
+          if (fs.existsSync(bridgePath)) {
+            const vcamFilters = [
+              ...baseFilters,
+              `scale=${vcamW}:${vcamH}:force_original_aspect_ratio=decrease`,
+              `pad=${vcamW}:${vcamH}:(ow-iw)/2:(oh-ih)/2`
+            ];
+            const vcamFfmpegArgs = [
+              '-hide_banner', '-loglevel', 'warning',
+              '-f', 'matroska', '-i', 'pipe:0',
+              '-vf', vcamFilters.join(','),
+              '-pix_fmt', 'rgb24',
+              '-r', String(vcamFps),
+              '-f', 'rawvideo',
+              'pipe:1'
+            ];
+            ffmpegVcamProcess = spawn(FFMPEG, vcamFfmpegArgs, { stdio: ['pipe', 'pipe', 'pipe'] });
+            vcamBridgeProcess = spawn('python', [bridgePath, '--width', String(vcamW), '--height', String(vcamH), '--fps', String(vcamFps)], {
+              stdio: ['pipe', 'pipe', 'pipe']
+            });
+
+            ffmpegVcamProcess.stdout.on('data', rawChunk => {
+              if (vcamBridgeProcess && vcamBridgeProcess.stdin && !vcamBridgeProcess.stdin.destroyed) {
+                try { vcamBridgeProcess.stdin.write(rawChunk); } catch {}
+              }
+            });
+            ffmpegVcamProcess.stderr.on('data', d => process.stdout.write(`[ffmpeg-vcam]: ${d}`));
+
+            vcamBridgeProcess.stdout.on('data', d => {
+              const line = d.toString().trim();
+              console.log(`[vcam-bridge]: ${line}`);
+              if (line.startsWith('VCAM_READY:')) {
+                const parts = line.split(':');
+                broadcast({ type: 'webcam:vcam_status', ok: true, device: parts[1] || 'ScrcpyHub Virtual Camera', detail: parts[2] || '' });
+              } else if (line.startsWith('VCAM_ERROR:DRIVER_NOT_REGISTERED')) {
+                broadcast({ type: 'webcam:vcam_status', ok: false, code: 'DRIVER_NOT_REGISTERED', message: 'Driver Virtual Camera belum diregister di Windows. Klik dua kali Install-Webcam-Driver.bat lalu klik Yes (UAC).' });
+              } else if (line.startsWith('VCAM_ERROR:')) {
+                broadcast({ type: 'webcam:vcam_status', ok: false, code: 'ERROR', message: line });
+              }
+            });
+            vcamBridgeProcess.stderr.on('data', d => process.stdout.write(`[vcam-bridge err]: ${d}`));
+            vcamBridgeProcess.on('exit', () => {
+              if (ffmpegVcamProcess) { try { ffmpegVcamProcess.kill(); } catch {} ffmpegVcamProcess = null; }
+            });
           }
+        }
+
+        // 2. Native Windows Named Pipe so scrcpy writes pure binary MKV (no stray "-" file & no log mixing!)
+        const pipeName = `\\\\.\\pipe\\scrcpyhub_cam_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+        const pipeSrv = net.createServer((sock) => {
+          sock.on('data', (chunk) => {
+            if (ffmpegWebcamProcess && ffmpegWebcamProcess.stdin && !ffmpegWebcamProcess.stdin.destroyed) {
+              try { ffmpegWebcamProcess.stdin.write(chunk); } catch {}
+            }
+            if (ffmpegVcamProcess && ffmpegVcamProcess.stdin && !ffmpegVcamProcess.stdin.destroyed) {
+              try { ffmpegVcamProcess.stdin.write(chunk); } catch {}
+            }
+          });
+          sock.on('error', () => {});
         });
-        
-        scrcpyProcess.stderr.on('data', d => process.stdout.write(`[scrcpy-cam]: ${d}`));
-        
+        webcamPipeServer = pipeSrv;
+
         // 3. Setup exit handlers to trigger pipeline restart
         let pipelineCleaned = false;
         function restartPipeline(origin) {
           if (pipelineCleaned || !webcamActive) return;
           pipelineCleaned = true;
           console.log(`[WEBCAM] Pipeline broke via ${origin}. Cleaning and reconnecting in 1.5s...`);
-          
-          // Kill processes
-          if (scrcpyProcess) { try { scrcpyProcess.kill(); } catch {} scrcpyProcess = null; }
-          if (ffmpegWebcamProcess) { try { ffmpegWebcamProcess.kill(); } catch {} ffmpegWebcamProcess = null; }
-          
+          killAllWebcamSubprocesses();
+
           if (origin === 'scrcpy' && !usingFallback && opts.videoSource === 'camera') {
             cameraCrashCount++;
             if (cameraCrashCount >= 2) {
               console.log('[WEBCAM] Camera source keeps failing. Falling back to Screen Mirroring (display source)...');
               usingFallback = true;
-              
-              // Modify args to use screen mirroring (display source)
               args.length = 0;
               args.push('--video-source', 'display');
               if (opts.deviceSerial) args.push('--serial', opts.deviceSerial);
               args.push('--no-audio', '--no-control', '--no-window');
-              args.push('--record=-', '--record-format=mkv');
-              
-              // Broadcast fallback warning to frontend via WebSocket
-              wss.clients.forEach(ws => {
-                if (ws.readyState === WebSocket.OPEN) {
-                  ws.send(JSON.stringify({ 
-                    type: 'webcam:warning', 
-                    message: '⚠️ Kamera HP diblokir sistem Android. Beralih otomatis ke Screen Mirroring! Silakan BUKA aplikasi Kamera di HP Anda.'
-                  }));
-                }
+              broadcast({
+                type: 'webcam:warning',
+                message: 'Kamera HP diblokir sistem Android. Beralih otomatis ke Screen Mirroring — buka aplikasi Kamera di HP kamu.'
               });
             }
           }
-          
           reconnectTimer = setTimeout(startWebcamPipeline, 1500);
         }
-        
-        scrcpyProcess.on('exit', () => restartPipeline('scrcpy'));
-        scrcpyProcess.on('error', () => restartPipeline('scrcpy error'));
+
+        pipeSrv.listen(pipeName, () => {
+          const runArgs = [...args.map(String), `--record=${pipeName}`, '--record-format=mkv'];
+          scrcpyProcess = spawn(SCRCPY, runArgs, {
+            cwd: BIN_SCRCPY,
+            windowsHide: !opts.showWindow,
+            stdio: ['ignore', 'pipe', 'pipe']
+          });
+          scrcpyProcess.stdout.on('data', d => process.stdout.write(`[scrcpy-cam]: ${d}`));
+          scrcpyProcess.stderr.on('data', d => process.stdout.write(`[scrcpy-cam]: ${d}`));
+          scrcpyProcess.on('exit', () => restartPipeline('scrcpy'));
+          scrcpyProcess.on('error', () => restartPipeline('scrcpy error'));
+        });
+
         ffmpegWebcamProcess.on('exit', () => restartPipeline('ffmpeg'));
         ffmpegWebcamProcess.on('error', () => restartPipeline('ffmpeg error'));
       }
-      
-      startWebcamPipeline(); // Initial start
-      
+
+      startWebcamPipeline();
+
       // Register cleanup for stop endpoint
       global.stopWebcamStream = () => {
         webcamActive = false;
         if (reconnectTimer) clearTimeout(reconnectTimer);
-        if (scrcpyProcess) { try { scrcpyProcess.kill(); } catch {} scrcpyProcess = null; }
-        if (ffmpegWebcamProcess) { try { ffmpegWebcamProcess.kill(); } catch {} ffmpegWebcamProcess = null; }
+        killAllWebcamSubprocesses();
       };
       
 
@@ -1037,34 +1781,94 @@ app.post('/api/scrcpy/start', async (req, res) => {
         cameraFps: opts.cameraFps || 30,
         deviceSerial: opts.deviceSerial,
         rotation: opts.rotation || 0,
-        flipH: false,
-        flipV: false,
-        zoom: 1.0
+        flipH: Boolean(opts.flipHorizontal),
+        flipV: Boolean(opts.flipVertical),
+        zoom: Number(opts.zoom || 1.0),
+        method: vcamMethod
       };
       
-      res.json({ success: true, mode: 'webcam', pid: scrcpyProcess.pid, obs: obsStatus });
+      res.json({ success: true, mode: 'webcam', method: vcamMethod, pid: scrcpyProcess?.pid || null, obs: obsStatus });
     } catch (e) {
-      if (scrcpyProcess) { scrcpyProcess.kill(); scrcpyProcess = null; }
-      if (ffmpegWebcamProcess) { ffmpegWebcamProcess.kill(); ffmpegWebcamProcess = null; }
+      killAllWebcamSubprocesses();
       res.status(503).json({ error: e.toString() });
     }
   } else {
-    // ── MIRROR MODE: normal screen mirroring
-    if (!opts.deviceSerial) {
+    // ── MIRROR / HARDWARE MOUSE+KEYBOARD CONTROL MODE (no blank console window!)
+    if (opts.controlOnly !== 'otg' && !opts.deviceSerial) {
       return res.status(400).json({ error: 'No device selected for mirroring' });
     }
-    if (opts.stayAwake) args.push('-w');
-    if (opts.noAudio) args.push('--no-audio');
-    if (opts.fullscreen) args.push('-f');
-    if (opts.record) args.push('--record', path.join(os.homedir(),'Desktop',`record_${Date.now()}.mp4`));
-    if (opts.noControl) args.push('--no-control');
-    if (opts.alwaysOnTop) args.push('--always-on-top');
-    if (opts.borderless) args.push('--window-borderless');
-    if (opts.deviceSerial) args.push('--serial', opts.deviceSerial); // Multi-device support
+    if (scrcpyProcess) {
+      try { scrcpyProcess.kill(); } catch {}
+      scrcpyProcess = null;
+    }
+
+    let finalArgs;
+    const applyAudioMode = (targetArgs) => {
+      const am = opts.audioMode || (opts.noAudio ? 'phone' : 'pc');
+      if (am === 'phone') targetArgs.push('--no-audio');
+      else if (am === 'both') targetArgs.push('--audio-dup');
+    };
+    if (opts.controlOnly === 'aoa') {
+      // Mirror WITH screen visible + USB AOAv2 physical external mouse & keyboard (draws real cursor on Android 16!)
+      if (opts.stayAwake !== false) args.push('-w');
+      applyAudioMode(args);
+      args.push('--mouse=aoa', '--keyboard=aoa', '--window-title', 'ScrcpyHub USB Mouse — KLIK di jendela ini untuk kursor HP (Alt = lepas)');
+      if (opts.deviceSerial && !opts.deviceSerial.includes(':')) args.push('--serial', opts.deviceSerial);
+      finalArgs = args;
+    } else if (opts.controlOnly === 'uhid') {
+      if (opts.stayAwake !== false) args.push('-w');
+      applyAudioMode(args);
+      args.push('--mouse=uhid', '--keyboard=uhid', '--window-title', 'ScrcpyHub UHID — KLIK di jendela ini (Alt = lepas)');
+      if (opts.deviceSerial) args.push('--serial', opts.deviceSerial);
+      finalArgs = args;
+    } else if (opts.controlOnly === 'otg') {
+      // Pure USB AOAv2 OTG hardware mouse + keyboard (no ADB & no screen capture)
+      finalArgs = ['--otg', '--window-title', 'ScrcpyHub USB OTG — KLIK di jendela ini untuk kursor HP (Alt = lepas)'];
+      if (opts.deviceSerial && !opts.deviceSerial.includes(':')) finalArgs.push('--serial', opts.deviceSerial);
+    } else {
+      if (opts.stayAwake) args.push('-w');
+      applyAudioMode(args);
+      if (opts.fullscreen) args.push('-f');
+      if (opts.record) args.push('--record', path.join(os.homedir(),'Desktop',`record_${Date.now()}.mp4`));
+      if (opts.noControl) args.push('--no-control');
+      if (opts.alwaysOnTop) args.push('--always-on-top');
+      if (opts.borderless) args.push('--window-borderless');
+      if (opts.uhid) args.push('--mouse=uhid', '--keyboard=uhid');
+      if (opts.deviceSerial) args.push('--serial', opts.deviceSerial);
+      finalArgs = args;
+    }
+
     try {
-      scrcpyProcess = spawn(SCRCPY, args, { detached: true, stdio: 'ignore' });
-      scrcpyProcess.unref();
-      res.json({ success: true, mode: 'mirror', pid: scrcpyProcess.pid, args });
+      const scrcpyRoot = BIN_SCRCPY;
+      const strArgs = finalArgs.map(String);
+      console.log(`[SCRCPY] Launching ${opts.controlOnly || 'mirror'}: ${SCRCPY} ${strArgs.join(' ')}`);
+      const proc = spawn(SCRCPY, strArgs, {
+        cwd: scrcpyRoot,
+        windowsHide: false,
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      scrcpyProcess = proc;
+      const pid = proc.pid;
+      let errBuf = '';
+      proc.stdout.on('data', d => process.stdout.write(`[scrcpy]: ${d}`));
+      proc.stderr.on('data', d => {
+        const s = d.toString();
+        errBuf += s;
+        process.stderr.write(`[scrcpy-err]: ${s}`);
+      });
+      proc.on('exit', (code) => {
+        if (scrcpyProcess === proc) scrcpyProcess = null;
+        broadcast({ type: 'scrcpy:stopped', code });
+        if (code && code !== 0) {
+          const lastErr = errBuf.trim().split(/\r?\n/).slice(-1)[0] || `scrcpy exited (${code})`;
+          broadcast({ type: 'scrcpy:error', message: lastErr });
+        }
+      });
+      proc.on('error', (err) => {
+        if (scrcpyProcess === proc) scrcpyProcess = null;
+        broadcast({ type: 'scrcpy:error', message: err.message });
+      });
+      res.json({ success: true, mode: opts.controlOnly || 'mirror', pid, args: strArgs });
     } catch (e) { res.status(503).json({ error: e.toString() }); }
   }
 });
@@ -1095,9 +1899,21 @@ app.get('/api/scrcpy/status', (req, res) => {
   res.json({ running: scrcpyProcess !== null });
 });
 
+app.post('/api/action/pointer-location', async (req, res) => {
+  const serial = req.body?.serial || null;
+  try {
+    const cur = (await adb('shell settings get system pointer_location', 5000, serial)).trim();
+    const next = cur === '1' ? '0' : '1';
+    await adb(`shell settings put system pointer_location ${next}`, 5000, serial);
+    res.json({ success: true, enabled: next === '1' });
+  } catch (e) {
+    res.status(503).json({ success: false, error: e.toString() });
+  }
+});
+
 // ── Settings ──────────────────────────────────────────────────────────────────
 const SETTINGS_FILE = path.join(__dirname, 'settings.json');
-const defaultSettings = { theme: 'dark', accentColor: '#00d4ff', autoRefresh: true, refreshInterval: 10, notifications: true };
+const defaultSettings = { theme: 'dark', accentColor: '#e82352', autoRefresh: true, refreshInterval: 10, notifications: true };
 
 function loadSettings() {
   try { return { ...defaultSettings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE,'utf8')) }; }
@@ -1113,10 +1929,10 @@ app.post('/api/settings', (req, res) => {
 
 // ── Check ffmpeg availability ────────────────────────────────────────────────
 app.get('/api/check/ffmpeg', (req, res) => {
-  exec('ffmpeg -version', (err, stdout) => {
-    if (err) return res.json({ available: false, message: 'ffmpeg tidak ditemukan di PATH. Install ffmpeg terlebih dahulu.' });
+  exec(`"${FFMPEG}" -version`, (err, stdout) => {
+    if (err) return res.json({ available: false, path: FFMPEG, message: 'ffmpeg tidak ditemukan. Install ffmpeg atau letakkan ffmpeg.exe di folder hub/.' });
     const ver = (stdout.match(/ffmpeg version ([\S]+)/)||['','unknown'])[1];
-    res.json({ available: true, version: ver });
+    res.json({ available: true, version: ver, path: FFMPEG });
   });
 });
 
@@ -1250,121 +2066,111 @@ app.get('/api/webcam/preview.mjpg', (req, res) => {
   });
 });
 
-// ── Virtual Webcam Driver registration ───────────────────────────────────────
+// ── Virtual Webcam Driver registration (UAC-elevated on Windows) ─────────────
 app.post('/api/webcam/register', (req, res) => {
   const { action } = req.body;
-  const dll64 = path.join(__dirname, 'obs-virtualcam-module64.dll');
-  const dll32 = path.join(__dirname, 'obs-virtualcam-module32.dll');
-  
-  if (!fs.existsSync(dll64) || !fs.existsSync(dll32)) {
-    return res.status(404).json({ success: false, error: 'DLL files are missing in hub directory!' });
-  }
-  
-  const reg32 = fs.existsSync('C:\\Windows\\SysWOW64\\regsvr32.exe') 
-    ? 'C:\\Windows\\SysWOW64\\regsvr32.exe' 
-    : 'regsvr32.exe';
+  const dll64 = path.join(BIN_VCAM, 'obs-virtualcam-module64.dll');
+  const dll32 = path.join(BIN_VCAM, 'obs-virtualcam-module32.dll');
 
-  if (action === 'install') {
-    // Register both 64-bit and 32-bit DLLs via regsvr32
-    exec(`regsvr32.exe /s "${dll64}"`, (err64, stdout64, stderr64) => {
-      if (err64) {
-        console.error('[DRV] 64-bit registration failed:', err64.message);
-        return res.status(500).json({ success: false, error: '64-bit DLL registration failed: ' + err64.message });
+  if (!fs.existsSync(dll64)) {
+    return res.status(404).json({ success: false, error: 'obs-virtualcam-module64.dll tidak ditemukan di folder bin/vcam/!' });
+  }
+
+  const reg32 = fs.existsSync('C:\\Windows\\SysWOW64\\regsvr32.exe')
+    ? 'C:\\Windows\\SysWOW64\\regsvr32.exe'
+    : 'regsvr32.exe';
+  const flag = action === 'uninstall' ? '/u /s' : '/s';
+  const tmpBat = path.join(os.tmpdir(), `scrcpyhub_vcam_${action}_${Date.now()}.bat`);
+  const batLines = [
+    '@echo off',
+    `regsvr32.exe ${flag} "${dll64}"`,
+    fs.existsSync(dll32) ? `"${reg32}" ${flag} "${dll32}"` : '',
+  ].filter(Boolean);
+  if (action !== 'uninstall') {
+    batLines.push(
+      `reg add "HKLM\\SOFTWARE\\Classes\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /ve /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`,
+      `reg add "HKLM\\SOFTWARE\\Classes\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /v "FriendlyName" /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`,
+      `reg add "HKLM\\SOFTWARE\\Classes\\Wow6432Node\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /ve /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`,
+      `reg add "HKLM\\SOFTWARE\\Classes\\Wow6432Node\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /v "FriendlyName" /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`
+    );
+  }
+  fs.writeFileSync(tmpBat, batLines.join('\r\n'), 'utf8');
+
+  const psCmd = `powershell -NoProfile -Command "Start-Process cmd.exe -ArgumentList '/c','\"${tmpBat}\"' -Verb RunAs -Wait"`;
+  exec('net session >nul 2>&1', (adminErr) => {
+    const runCmd = !adminErr ? `cmd.exe /c "${tmpBat}"` : psCmd;
+    exec(runCmd, { timeout: 45000 }, (err) => {
+      try { fs.unlinkSync(tmpBat); } catch {}
+      if (err) {
+        const msg = /request is not supported/i.test(err.message)
+          ? 'Popup UAC tidak bisa muncul karena server sedang berjalan di sesi background. Klik dua kali Install-Webcam-Driver.bat (atau jalankan ScrcpyHub.bat) langsung dari Windows Explorer.'
+          : ('Registrasi dibatalkan atau butuh izin Administrator (UAC): ' + err.message);
+        return res.status(500).json({ success: false, error: msg });
       }
-      
-      exec(`"${reg32}" /s "${dll32}"`, (err32, stdout32, stderr32) => {
-        if (err32) {
-          console.error('[DRV] 32-bit registration failed:', err32.message);
-          return res.status(500).json({ success: false, error: '32-bit DLL registration failed: ' + err32.message });
+      exec('reg query "HKCR\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" 2>nul', (qErr) => {
+        const isReg = !qErr;
+        if (action === 'install' && !isReg) {
+          return res.status(500).json({ success: false, error: 'Driver belum terdaftar di registry. Pastikan kamu klik Yes pada jendela Administrator (UAC).' });
         }
-        
-        // Customize the Virtual Camera Name to "ScrcpyHub Virtual Camera" in all registry paths
-        const renameCmds = [
-          `reg add "HKLM\\SOFTWARE\\Classes\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /ve /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`,
-          `reg add "HKLM\\SOFTWARE\\Classes\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /v "FriendlyName" /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`,
-          `reg add "HKLM\\SOFTWARE\\Classes\\Wow6432Node\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /ve /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`,
-          `reg add "HKLM\\SOFTWARE\\Classes\\Wow6432Node\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /v "FriendlyName" /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`,
-          `reg add "HKCU\\Software\\Classes\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /ve /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`,
-          `reg add "HKCU\\Software\\Classes\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /v "FriendlyName" /t REG_SZ /d "ScrcpyHub Virtual Camera" /f`
-        ];
-        
-        let completed = 0;
-        let errorOccurred = false;
-        
-        renameCmds.forEach(cmd => {
-          exec(cmd, (regErr) => {
-            if (regErr) {
-              console.error(`[DRV] Reg modify failed: ${cmd}`, regErr.message);
-              errorOccurred = true;
-            }
-            completed++;
-            if (completed === renameCmds.length) {
-              res.json({ 
-                success: !errorOccurred, 
-                message: errorOccurred ? 'DLLs registered, but friendly name customization failed.' : 'ScrcpyHub Virtual Camera (32 & 64-bit) registered successfully!' 
-              });
-            }
-          });
+        res.json({
+          success: true,
+          registered: isReg,
+          message: action === 'install'
+            ? 'ScrcpyHub Virtual Camera (Standalone, tanpa OBS Studio) berhasil terdaftar! Pilih langsung di Zoom / Discord / Meet.'
+            : 'ScrcpyHub Virtual Camera berhasil di-uninstall.'
         });
       });
     });
-  } else {
-    // Unregister both DLLs and clean up registry keys
-    exec(`regsvr32.exe /u /s "${dll64}"`, () => {
-      exec(`"${reg32}" /u /s "${dll32}"`, () => {
-        const cleanCmds = [
-          `reg delete "HKLM\\SOFTWARE\\Classes\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /f`,
-          `reg delete "HKLM\\SOFTWARE\\Classes\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /f`,
-          `reg delete "HKLM\\SOFTWARE\\Classes\\Wow6432Node\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /f`,
-          `reg delete "HKLM\\SOFTWARE\\Classes\\Wow6432Node\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /f`,
-          `reg delete "HKCU\\Software\\Classes\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /f`,
-          `reg delete "HKCU\\Software\\Classes\\CLSID\\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\\Instance\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" /v "FriendlyName" /f`
-        ];
-        cleanCmds.forEach(cmd => exec(cmd, () => {}));
-        res.json({ success: true, message: 'ScrcpyHub Virtual Camera uninstalled and registry cleaned.' });
-      });
-    });
-  }
+  });
 });
 
 // Check virtual camera driver status
 app.get('/api/webcam/driver-status', (req, res) => {
-  const dll64 = path.join(__dirname, 'obs-virtualcam-module64.dll');
-  const dll32 = path.join(__dirname, 'obs-virtualcam-module32.dll');
+  const dll64 = path.join(BIN_VCAM, 'obs-virtualcam-module64.dll');
+  const dll32 = path.join(BIN_VCAM, 'obs-virtualcam-module32.dll');
   const exists64 = fs.existsSync(dll64);
   const exists32 = fs.existsSync(dll32);
-  
-  // Check Windows registry for OBS Virtual Camera CLSIDs:
-  // {A3FCE0F5-3493-419F-958A-ABA1250EC20B} (OBS standalone filter CLSID), {27B05C2D-93DC-474A-A5DA-9BBA34CB2A9C} (OBS VirtualCam), or DirectShow Filter registration
-  exec('reg query "HKCR\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" 2>nul || reg query "HKCR\\CLSID\\{27B05C2D-93DC-474A-A5DA-9BBA34CB2A9C}" 2>nul || reg query "HKLM\\SOFTWARE\\Classes\\CLSID\\{A3FCE0F7-2A34-406F-9686-2007872A4E08}" 2>nul', (err, stdout) => {
+
+  exec('reg query "HKCR\\CLSID\\{A3FCE0F5-3493-419F-958A-ABA1250EC20B}" 2>nul || reg query "HKCR\\CLSID\\{27B05C2D-93DC-474A-A5DA-9BBA34CB2A9C}" 2>nul || reg query "HKLM\\SOFTWARE\\Classes\\CLSID\\{A3FCE0F7-2A34-406F-9686-2007872A4E08}" 2>nul', (err) => {
     const registered = !err;
     res.json({
       dll64: { exists: exists64, path: dll64 },
       dll32: { exists: exists32, path: dll32 },
       registered,
       status: !exists64 ? 'missing' : registered ? 'ready' : 'unregistered',
-      message: !exists64 ? 'DLL not found' : registered ? '✅ Driver installed — Virtual camera ready' : '⚠️ DLL found but not registered — click Install'
+      message: !exists64 ? 'DLL not found' : registered ? 'Driver installed — Virtual camera ready' : 'DLL tersedia tapi belum diregister — klik Install Driver'
     });
   });
 });
 
-// Get list of all DirectShow capture devices (cameras) on Windows via ffmpeg dshow listing
+// Get list of all DirectShow capture devices (cameras) on Windows via ffmpeg dshow listing (supports ffmpeg 4.x & 5+)
 app.get('/api/webcam/system-drivers', (req, res) => {
-  exec('ffmpeg -list_devices true -f dshow -i dummy', (err, stdout, stderr) => {
-    const output = (stdout || '') + (stderr || '');
+  exec(`"${FFMPEG}" -list_devices true -f dshow -i dummy`, (err, stdout, stderr) => {
+    const output = (stdout || '') + '\n' + (stderr || '');
     const devices = [];
-    const lines = output.split('\n');
-    
-    lines.forEach(line => {
-      const match = line.match(/"([^"]+)"\s*\((video|none)\)/i);
-      if (match) {
-        const name = match[1];
-        const type = match[2].toLowerCase() === 'video' ? 'Video Input (Camera)' : 'DirectShow Filter';
-        if (!devices.some(d => d.name === name)) {
-          devices.push({ name, type });
+    let inVideoSection = false;
+
+    for (const line of output.split(/\r?\n/)) {
+      if (/DirectShow video devices/i.test(line)) { inVideoSection = true; continue; }
+      if (/DirectShow audio devices/i.test(line)) { inVideoSection = false; continue; }
+      if (/Alternative name/i.test(line)) continue;
+
+      // Modern ffmpeg 5+ format: "Name" (video)
+      const m5 = line.match(/"([^"]+)"\s*\((video|none)\)/i);
+      if (m5) {
+        const name = m5[1];
+        const type = m5[2].toLowerCase() === 'video' ? 'Video Input (Camera)' : 'DirectShow Filter';
+        if (!devices.some(d => d.name === name)) devices.push({ name, type });
+        continue;
+      }
+      // ffmpeg 4.x format inside DirectShow video devices section:  "Name"
+      if (inVideoSection) {
+        const m4 = line.match(/\]\s+"([^"]+)"\s*$/);
+        if (m4 && !devices.some(d => d.name === m4[1])) {
+          devices.push({ name: m4[1], type: 'Video Input (Camera)' });
         }
       }
-    });
+    }
     res.json({ success: true, devices });
   });
 });
@@ -1392,96 +2198,85 @@ let lastWebcamSettings = null;
 async function restartWebcamWithSettings(ws, settings) {
   console.log('[WEBCAM] Restarting with new settings:', settings);
   
-  // Kill existing processes
-  if (scrcpyProcess) {
-    scrcpyProcess.kill();
-    scrcpyProcess = null;
-  }
-  if (ffmpegWebcamProcess) {
-    ffmpegWebcamProcess.kill();
-    ffmpegWebcamProcess = null;
-  }
-  
-  // Wait for processes to fully terminate
-  await new Promise(resolve => setTimeout(resolve, 500));
-  
-  // Build scrcpy args with new settings
+  // Kill existing processes cleanly (including Named Pipe & Virtual Cam bridge)
+  killAllWebcamSubprocesses();
+  await new Promise(resolve => setTimeout(resolve, 400));
+
   const args = ['--video-source', 'camera'];
-  
-  // Camera ID
-  if (settings.cameraId !== undefined) {
-    args.push('--camera-id', settings.cameraId);
-  }
-  
-  // Camera size and FPS (use stored or defaults)
+  if (settings.cameraId !== undefined) args.push('--camera-id', String(settings.cameraId));
   const camSize = (lastWebcamSettings && lastWebcamSettings.cameraSize) || '1280x720';
   const camFps = (lastWebcamSettings && lastWebcamSettings.cameraFps) || 30;
   args.push(`--camera-size=${camSize}`, `--camera-fps=${camFps}`);
-  
-  // Rotation (scrcpy orientation: 0=0°, 1=90°, 2=180°, 3=270°)
   if (settings.rotation !== undefined) {
     args.push('--orientation', ['0', '90', '180', '270'][settings.rotation]);
   }
-  
-  args.push('--no-audio', '--no-control');
-  
-  // Device serial
+  args.push('--no-audio', '--no-control', '--no-window');
   if (lastWebcamSettings && lastWebcamSettings.deviceSerial) {
     args.push('--serial', lastWebcamSettings.deviceSerial);
   }
-  
-  args.push('--record=-', '--record-format=mkv');
-  
-  // Start scrcpy
-  console.log(`[WEBCAM] Restarting scrcpy: ${args.join(' ')}`);
-  scrcpyProcess = spawn(SCRCPY, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-  scrcpyProcess.stderr.on('data', d => process.stdout.write(`[scrcpy-webcam]: ${d}`));
-  
-  // Build ffmpeg filter chain for flip and zoom
-  let filterChain = [];
-  
-  // Flip filters
-  if (settings.flipH) filterChain.push('hflip');
-  if (settings.flipV) filterChain.push('vflip');
-  
-  // Zoom filter (scale + crop to simulate zoom)
-  if (settings.zoom && settings.zoom > 1.0) {
-    const zoomFactor = settings.zoom;
-    filterChain.push(`scale=iw*${zoomFactor}:ih*${zoomFactor}`);
-    filterChain.push(`crop=iw/${zoomFactor}:ih/${zoomFactor}`);
-  }
-  
-  // Build ffmpeg args
-  const ffmpegArgs = [
-    '-loglevel', 'warning',
-    '-f', 'matroska', '-i', 'pipe:0'
-  ];
-  
-  if (filterChain.length > 0) {
-    ffmpegArgs.push('-vf', filterChain.join(','));
-  }
-  
-  ffmpegArgs.push('-f', 'mpjpeg', '-q:v', '5', '-r', '12', 'pipe:1');
-  
-  console.log(`[WEBCAM] Restarting ffmpeg with filters: ${filterChain.join(',') || 'none'}`);
-  ffmpegWebcamProcess = spawn('ffmpeg', ffmpegArgs, { stdio: ['pipe', 'pipe', 'pipe'] });
-  
-  // Pipe scrcpy → ffmpeg
-  scrcpyProcess.stdout.pipe(ffmpegWebcamProcess.stdin);
-  
-  // Pipe ffmpeg output to all connected webcam clients
+
+  const filterChain = buildWebcamFilterChain(settings);
+  const ffmpegArgs = ['-hide_banner', '-loglevel', 'warning', '-f', 'matroska', '-i', 'pipe:0'];
+  if (filterChain.length > 0) ffmpegArgs.push('-vf', filterChain.join(','));
+  ffmpegArgs.push('-pix_fmt', 'yuvj420p', '-f', 'mpjpeg', '-q:v', '4', '-r', '15', 'pipe:1');
+
+  console.log(`[WEBCAM] Restarting NamedPipe + ffmpeg (${FFMPEG}) with filters: ${filterChain.join(',') || 'none'}`);
+  ffmpegWebcamProcess = spawn(FFMPEG, ffmpegArgs, { stdio: ['pipe', 'pipe', 'pipe'] });
   ffmpegWebcamProcess.stdout.on('data', chunk => {
-    webcamClients.forEach(c => {
-      try { c.write(chunk); } catch (e) {}
-    });
+    webcamClients.forEach(c => { try { c.write(chunk); } catch {} });
   });
-  
-  ffmpegWebcamProcess.stderr.on('data', d => {
-    const msg = d.toString();
-    process.stdout.write(`[ffmpeg-webcam]: ${msg}`);
-  });
-  
+  ffmpegWebcamProcess.stderr.on('data', d => process.stdout.write(`[ffmpeg-webcam]: ${d}`));
   ffmpegWebcamProcess.on('error', err => console.error('[ffmpeg-webcam] ERROR:', err));
+
+  const vcamMethod = (lastWebcamSettings && lastWebcamSettings.method) || 'obs-driver';
+  if (vcamMethod === 'obs-driver') {
+    const bridgePath = path.join(__dirname, 'scripts', 'vcam-bridge.py');
+    const [outW, outH] = String(camSize).split('x').map(n => parseInt(n, 10) || 720);
+    const vcamW = outW || 1280;
+    const vcamH = outH || 720;
+    const vcamFps = Math.max(15, Math.min(60, parseInt(camFps, 10) || 30));
+    if (fs.existsSync(bridgePath)) {
+      const vcamFilters = [
+        ...filterChain,
+        `scale=${vcamW}:${vcamH}:force_original_aspect_ratio=decrease`,
+        `pad=${vcamW}:${vcamH}:(ow-iw)/2:(oh-ih)/2`
+      ];
+      ffmpegVcamProcess = spawn(FFMPEG, [
+        '-hide_banner', '-loglevel', 'warning', '-f', 'matroska', '-i', 'pipe:0',
+        '-vf', vcamFilters.join(','), '-pix_fmt', 'rgb24', '-r', String(vcamFps), '-f', 'rawvideo', 'pipe:1'
+      ], { stdio: ['pipe', 'pipe', 'pipe'] });
+      vcamBridgeProcess = spawn('python', [bridgePath, '--width', String(vcamW), '--height', String(vcamH), '--fps', String(vcamFps)], {
+        stdio: ['pipe', 'pipe', 'pipe']
+      });
+      ffmpegVcamProcess.stdout.on('data', rawChunk => {
+        if (vcamBridgeProcess && vcamBridgeProcess.stdin && !vcamBridgeProcess.stdin.destroyed) {
+          try { vcamBridgeProcess.stdin.write(rawChunk); } catch {}
+        }
+      });
+    }
+  }
+
+  const pipeName = `\\\\.\\pipe\\scrcpyhub_cam_upd_${Date.now()}`;
+  const pipeSrv = net.createServer((sock) => {
+    sock.on('data', (chunk) => {
+      if (ffmpegWebcamProcess && ffmpegWebcamProcess.stdin && !ffmpegWebcamProcess.stdin.destroyed) {
+        try { ffmpegWebcamProcess.stdin.write(chunk); } catch {}
+      }
+      if (ffmpegVcamProcess && ffmpegVcamProcess.stdin && !ffmpegVcamProcess.stdin.destroyed) {
+        try { ffmpegVcamProcess.stdin.write(chunk); } catch {}
+      }
+    });
+    sock.on('error', () => {});
+  });
+  webcamPipeServer = pipeSrv;
+  pipeSrv.listen(pipeName, () => {
+    scrcpyProcess = spawn(SCRCPY, [...args, `--record=${pipeName}`, '--record-format=mkv'], {
+      cwd: BIN_SCRCPY,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    scrcpyProcess.stderr.on('data', d => process.stdout.write(`[scrcpy-webcam]: ${d}`));
+  });
   
   // Store settings for future restarts
   lastWebcamSettings = { ...lastWebcamSettings, ...settings };
@@ -1498,8 +2293,137 @@ async function restartWebcamWithSettings(ws, settings) {
   console.log('[WEBCAM] Restart complete');
 }
 
-// ── WebSocket (Terminal + Logcat) ─────────────────────────────────────────────
-wss.on('connection', ws => {
+// ── PC -> HP Stream Studio (VibeStream: Self-Hosted Vibepollo-Style Engine) ──
+let pcStreamProcess = null;
+let pcInputProcess = null;
+let pcStreamClients = [];
+let pcStreamConfig = null;
+
+function getPcLanIp() {
+  const nets = os.networkInterfaces();
+  let fallback = '127.0.0.1';
+  for (const name of Object.keys(nets)) {
+    for (const ni of nets[name] || []) {
+      if (ni.family === 'IPv4' && !ni.internal) {
+        if (/wi-?fi|wlan|ethernet/i.test(name) && !ni.address.startsWith('169.254')) return ni.address;
+        if (!ni.address.startsWith('169.254') && fallback === '127.0.0.1') fallback = ni.address;
+      }
+    }
+  }
+  return fallback;
+}
+
+function getWindowsMonitors() {
+  return new Promise((resolve) => {
+    const ps = `Add-Type -AssemblyName System.Windows.Forms; $i=0; [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [PSCustomObject]@{ index=$i; name=$_.DeviceName; primary=$_.Primary; x=$_.Bounds.X; y=$_.Bounds.Y; width=$_.Bounds.Width; height=$_.Bounds.Height } | ConvertTo-Json -Compress; $i++ }`;
+    exec(`powershell -NoProfile -Command "${ps.replace(/"/g, '\\"')}"`, { timeout: 5000 }, (err, stdout) => {
+      if (err || !stdout) return resolve([{ index: 0, name: 'Primary Display', primary: true, x: 0, y: 0, width: 1920, height: 1080 }]);
+      const monitors = stdout.split(/\r?\n/).filter(l => l.trim().startsWith('{')).map(l => {
+        try { return JSON.parse(l); } catch { return null; }
+      }).filter(Boolean);
+      resolve(monitors.length ? monitors : [{ index: 0, name: 'Primary Display', primary: true, x: 0, y: 0, width: 1920, height: 1080 }]);
+    });
+  });
+}
+
+function startPcInputHelper() {
+  if (pcInputProcess) return;
+  const helperPath = path.join(__dirname, 'scripts', 'pc-input-helper.ps1');
+  if (!fs.existsSync(helperPath)) return;
+  pcInputProcess = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helperPath], {
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+  pcInputProcess.stdout.on('data', d => console.log(`[pc-input]: ${d.toString().trim()}`));
+  pcInputProcess.stderr.on('data', d => console.error(`[pc-input err]: ${d.toString().trim()}`));
+  pcInputProcess.on('exit', () => { pcInputProcess = null; });
+}
+
+function stopPcInputHelper() {
+  if (pcInputProcess) { try { pcInputProcess.kill(); } catch {} pcInputProcess = null; }
+}
+
+function sendPcInput(payload) {
+  if (!pcInputProcess) startPcInputHelper();
+  if (pcInputProcess && pcInputProcess.stdin && !pcInputProcess.stdin.destroyed) {
+    const mon = streamEngine.config?.monitor;
+    const msgObj = mon
+      ? { ...payload, bx: mon.x, by: mon.y, bw: mon.width, bh: mon.height }
+      : payload;
+    try { pcInputProcess.stdin.write(JSON.stringify(msgObj) + '\n'); } catch {}
+  }
+}
+
+const streamEngine = new UnifiedStreamEngine({
+  resolveFfmpeg: resolveFfmpegPath,
+  getWindowsMonitors,
+  getPcLanIp,
+  startPcInputHelper,
+  stopPcInputHelper,
+  adb,
+  broadcast,
+  PORT
+});
+streamEngine.registerRoutes(app);
+
+// ── ScrcpyHub Mobile Native Android APK (1-Click ADB Install & Direct Download) ──
+const MOBILE_APK_CANDIDATES = [
+  path.join(__dirname, '..', 'releases', 'ScrcpyHub-Mobile.apk'),
+  path.join(__dirname, '..', 'mobile', 'build', 'app', 'outputs', 'flutter-apk', 'app-release.apk')
+];
+function resolveMobileApk() {
+  for (const p of MOBILE_APK_CANDIDATES) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+app.get('/api/mobile/apk-status', (req, res) => {
+  const apk = resolveMobileApk();
+  const sizeMB = apk ? +(fs.statSync(apk).size / (1024 * 1024)).toFixed(1) : 0;
+  res.json({
+    ready: Boolean(apk),
+    path: apk,
+    sizeMB,
+    downloadUrl: '/download/scrcpyhub-mobile.apk'
+  });
+});
+
+app.get('/download/scrcpyhub-mobile.apk', (req, res) => {
+  const apk = resolveMobileApk();
+  if (!apk) return res.status(404).send('APK belum dibuild.');
+  res.download(apk, 'ScrcpyHub-Mobile.apk');
+});
+
+app.post('/api/mobile/install-apk', async (req, res) => {
+  const apk = resolveMobileApk();
+  if (!apk) return res.status(404).json({ error: 'APK belum dibuild di mobile/build/app/outputs/flutter-apk/app-release.apk' });
+  const serial = req.body?.serial || null;
+  if (!serial) return res.status(400).json({ error: 'Hubungkan HP Android dulu di Connect Hub (USB atau Wireless ADB).' });
+  try {
+    await adb(`reverse tcp:${PORT} tcp:${PORT}`, 5000, serial).catch(() => {});
+    const out = await adb(`install -r "${apk}"`, 60000, serial);
+    await adb('shell monkey -p com.scrcpyhub.scrcpyhub_mobile -c android.intent.category.LAUNCHER 1', 8000, serial).catch(() => {});
+    res.json({ success: true, output: out, message: 'ScrcpyHub Mobile APK terinstall & langsung dibuka di HP!' });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message || String(e) });
+  }
+});
+
+// ── WebSocket (Terminal + Logcat + Unified H.264 PC Stream & Input) ───────────
+wss.on('connection', (ws, req) => {
+  if (req && req.url && req.url.startsWith('/ws/pcstream')) {
+    streamEngine.attachClient(ws);
+    ws.on('message', (msg) => {
+      try {
+        const data = JSON.parse(msg.toString());
+        if (data.type === 'pcstream:input' && data.payload) {
+          sendPcInput(data.payload);
+        }
+      } catch {}
+    });
+    return;
+  }
+
   let shellProcess = null;
   let logcatProcess = null;
   ws.activeSerial = null;
@@ -1528,6 +2452,10 @@ wss.on('connection', ws => {
           console.error('[WS] Webcam restart failed:', err);
           ws.send(JSON.stringify({ type: 'webcam:error', message: err.message }));
         });
+      }
+
+      if (data.type === 'pcstream:input' && data.payload) {
+        sendPcInput(data.payload);
       }
 
       if (data.type === 'shell_start') {
@@ -1564,14 +2492,22 @@ wss.on('connection', ws => {
 
 // ── Device Monitor (poll 3s) ──────────────────────────────────────────────────
 let lastDeviceState = null;
+let lastDeviceSig = '';
 setInterval(async () => {
   if (wss.clients.size === 0) return;
   try {
-    const devicesRaw = await adb('devices');
-    const connected = devicesRaw.split('\n').slice(1).some(l => l.includes('\tdevice'));
-    if (connected !== lastDeviceState) { 
-      lastDeviceState = connected; 
-      broadcast({ type:'device_status', connected }); 
+    const allDevices = await listAdbDevicesDetailed();
+    const readyDevices = allDevices.filter(d => d.state === 'device');
+    const connected = readyDevices.length > 0;
+    const sig = JSON.stringify(allDevices.map(d => `${d.serial}:${d.state}`));
+
+    if (connected !== lastDeviceState) {
+      lastDeviceState = connected;
+      broadcast({ type: 'device_status', connected });
+    }
+    if (sig !== lastDeviceSig) {
+      lastDeviceSig = sig;
+      broadcast({ type: 'devices_update', devices: readyDevices, allDevices });
     }
     
     if (connected) {
@@ -1581,11 +2517,12 @@ setInterval(async () => {
         if (!serial) return;
         
         try {
-          const bRaw = await adb('shell dumpsys battery | grep level', 5000, serial).catch(() => 'level:0');
-          const level = parseInt((bRaw.match(/\d+/)||['0'])[0]);
-          const cRaw = await adb('shell dumpsys battery | grep "USB powered"', 5000, serial).catch(() => '');
+          const battRaw = await adb('shell dumpsys battery', 5000, serial).catch(() => '');
+          const lvlMatch = battRaw.match(/level:\s*(\d+)/i);
+          const level = lvlMatch ? parseInt(lvlMatch[1], 10) : 0;
+          const charging = /usb powered:\s*true|ac powered:\s*true|wireless powered:\s*true/i.test(battRaw);
           const recording = recordProcess !== null;
-          client.send(JSON.stringify({ type:'battery', level, charging: cRaw.includes('true'), recording }));
+          client.send(JSON.stringify({ type:'battery', level, charging, recording }));
         } catch (err) {
           // Silent catch to prevent flooding logs on disconnects
         }

@@ -1,7 +1,7 @@
 {
   "theme": "dark",
-  "accentColor": "#f97316",
+  "accentColor": "#f4f4f5",
   "autoRefresh": true,
-  "refreshInterval": 60,
+  "refreshInterval": 15,
   "notifications": true
 }
