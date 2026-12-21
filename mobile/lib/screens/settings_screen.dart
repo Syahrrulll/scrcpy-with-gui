@@ -64,7 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 controller: _hostCtrl,
                 keyboardType: TextInputType.url,
                 decoration: const InputDecoration(
-                  hintText: '192.168.1.5:3007',
+                  hintText: '192.168.1.5:3000',
                   prefixIcon: Icon(Icons.dns_rounded, size: 18, color: BentoColors.textMuted),
                 ),
               ),
@@ -100,7 +100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             if (found != null) _hostCtrl.text = found;
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(found != null ? 'PC ditemukan di $found!' : 'Tidak ditemukan server :3007 di jaringan ini.')),
+                                SnackBar(content: Text(found != null ? 'PC ditemukan di $found!' : 'Tidak ditemukan server :3000 di jaringan ini.')),
                               );
                             }
                           },

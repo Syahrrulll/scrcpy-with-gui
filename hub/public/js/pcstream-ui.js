@@ -61,8 +61,8 @@ async function initPcStreamTab() {
 
     const lanEl = document.getElementById('pcs-lan-url');
     const localEl = document.getElementById('pcs-local-url');
-    if (lanEl) lanEl.textContent = info.lanUrl || 'http://localhost:3007/client.html';
-    if (localEl) localEl.textContent = info.localUrl || 'http://localhost:3007/client.html';
+    if (lanEl) lanEl.textContent = info.lanUrl || `${location.origin}/client.html`;
+    if (localEl) localEl.textContent = info.localUrl || `${location.origin}/client.html`;
 
     pcsUpdateRunningUI(pcsState.running, info.stats);
     await pcsLoadApps();

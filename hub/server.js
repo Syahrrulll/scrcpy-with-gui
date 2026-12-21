@@ -15,7 +15,8 @@ const { SERIAL, PACKAGE, KEYCODE, HOST, shQuote, adbArgv, isAllowedHost, isAllow
 
 const app = express();
 const server = http.createServer(app);
-const PORT = Number(process.env.SCRCPYHUB_PORT) || 3007; // SCRCPYHUB_PORT only for tests
+const PORT = Number(process.env.SCRCPYHUB_PORT) || 3000; // set SCRCPYHUB_PORT when 3000 is taken
+const PHONE_APP_PORT = 3000; // what the mobile app dials over USB; adb reverse maps it to PORT
 // This PC only by default. SCRCPYHUB_LAN=1 also opens it to the Wi-Fi, for the phone app
 // without USB: then anyone on that network can control this PC and the phone.
 const LAN = process.env.SCRCPYHUB_LAN === '1';
@@ -65,7 +66,9 @@ let obsConnected = false;
 
 function loadOBSConfig() {
   try {
-    return JSON.parse(fs.readFileSync(OBS_CONFIG_FILE, 'utf8'));
+    const cfg = JSON.parse(fs.readFileSync(OBS_CONFIG_FILE, 'utf8'));
+    cfg.sourceUrl ||= `http://localhost:${PORT}/api/webcam/preview.mjpg`;
+    return cfg;
   } catch {
     return {
       host: 'localhost',
@@ -73,7 +76,7 @@ function loadOBSConfig() {
       password: '',
       sceneName: 'ScrcpyHub Webcam',
       sourceName: 'ScrcpyHub Stream',
-      sourceUrl: 'http://localhost:3007/api/webcam/preview.mjpg'
+      sourceUrl: `http://localhost:${PORT}/api/webcam/preview.mjpg`
     };
   }
 }
@@ -2314,7 +2317,7 @@ app.post('/api/mobile/install-apk', async (req, res) => {
   const serial = req.body?.serial || null;
   if (!serial) return res.status(400).json({ error: 'Hubungkan HP Android dulu di Connect Hub (USB atau Wireless ADB).' });
   try {
-    await adb(`reverse tcp:${PORT} tcp:${PORT}`, 5000, serial).catch(() => {});
+    await adb(`reverse tcp:${PHONE_APP_PORT} tcp:${PORT}`, 5000, serial).catch(() => {});
     const out = await adb(['install', '-r', apk], 300000, serial);
     await adb('shell monkey -p com.scrcpyhub.scrcpyhub_mobile -c android.intent.category.LAUNCHER 1', 8000, serial).catch(() => {});
     res.json({ success: true, output: out, message: 'ScrcpyHub Mobile APK terinstall & langsung dibuka di HP!' });
@@ -2401,7 +2404,7 @@ wss.on('connection', (ws, req) => {
 // ── Device Monitor (poll 3s) ──────────────────────────────────────────────────
 let lastDeviceState = null;
 let lastDeviceSig = '';
-// Phones that already have the adb reverse tunnel, so the phone app reaches 127.0.0.1:PORT.
+// Phones that already have the adb reverse tunnel, so the phone app's 127.0.0.1:3000 reaches the hub.
 // A replug or reboot drops the tunnel, so a phone that comes back gets it again.
 const reversedSerials = new Set();
 
@@ -2414,7 +2417,7 @@ setInterval(async () => {
     for (const serial of ready) {
       if (reversedSerials.has(serial)) continue;
       reversedSerials.add(serial);
-      adb(['reverse', `tcp:${PORT}`, `tcp:${PORT}`], 5000, serial).catch(() => reversedSerials.delete(serial));
+      adb(['reverse', `tcp:${PHONE_APP_PORT}`, `tcp:${PORT}`], 5000, serial).catch(() => reversedSerials.delete(serial));
     }
     if (wss.clients.size === 0) return;
     const connected = readyDevices.length > 0;

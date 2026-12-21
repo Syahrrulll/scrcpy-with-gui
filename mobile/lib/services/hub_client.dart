@@ -33,8 +33,8 @@ class HubClient extends ChangeNotifier {
   static const _prefHostKey = 'scrcpyhub_host';
   static const _prefAccentKey = 'scrcpyhub_accent';
 
-  String host = '192.168.1.5:3007';
-  String activeBaseUrl = 'http://192.168.1.5:3007';
+  String host = '192.168.1.5:3000';
+  String activeBaseUrl = 'http://192.168.1.5:3000';
   Color accentColor = const Color(0xFFF4F4F5);
 
   bool connected = false;
@@ -66,7 +66,7 @@ class HubClient extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    host = prefs.getString(_prefHostKey) ?? '192.168.1.5:3007';
+    host = prefs.getString(_prefHostKey) ?? '192.168.1.5:3000';
     final savedColor = prefs.getInt(_prefAccentKey);
     if (savedColor != null) accentColor = Color(savedColor);
     notifyListeners();
@@ -94,7 +94,7 @@ class HubClient extends ChangeNotifier {
 
   Future<bool> setHost(String newHost) async {
     var clean = newHost.trim().replaceAll(RegExp(r'^https?://'), '').replaceAll(RegExp(r'/+$'), '');
-    if (!clean.contains(':')) clean = '$clean:3007';
+    if (!clean.contains(':')) clean = '$clean:3000';
     host = clean;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefHostKey, host);
@@ -102,15 +102,15 @@ class HubClient extends ChangeNotifier {
     return autoConnect(preferDirectHost: true);
   }
 
-  /// Tries localhost:3007 (ADB reverse = lowest latency WebCodecs!) then saved LAN IP
+  /// Tries localhost:3000 (ADB reverse = lowest latency WebCodecs!) then saved LAN IP
   Future<bool> autoConnect({bool preferDirectHost = false}) async {
     loading = true;
     statusMessage = 'Menghubungkan ke PC...';
     notifyListeners();
 
     final candidates = preferDirectHost
-        ? ['http://$host', 'http://127.0.0.1:3007']
-        : ['http://127.0.0.1:3007', 'http://$host'];
+        ? ['http://$host', 'http://127.0.0.1:3000']
+        : ['http://127.0.0.1:3000', 'http://$host'];
 
     for (final base in candidates) {
       final ok = await _probeHost(base);
@@ -185,7 +185,7 @@ class HubClient extends ChangeNotifier {
     }
   }
 
-  /// Fast parallel LAN subnet scanner for ScrcpyHub :3007
+  /// Fast parallel LAN subnet scanner for ScrcpyHub :3000
   Future<String?> scanLanForPc() async {
     if (scanningLan) return null;
     scanningLan = true;
@@ -201,7 +201,7 @@ class HubClient extends ChangeNotifier {
       for (int batchStart = 1; batchStart <= 254 && foundIp == null; batchStart += 32) {
         final futures = <Future<void>>[];
         for (int i = batchStart; i < batchStart + 32 && i <= 254; i++) {
-          final ip = '$prefix.$i:3007';
+          final ip = '$prefix.$i:3000';
           futures.add(() async {
             if (foundIp != null) return;
             final ok = await _probeHost('http://$ip');
@@ -215,7 +215,7 @@ class HubClient extends ChangeNotifier {
         await setHost(foundIp!);
         return foundIp;
       }
-      statusMessage = 'Tidak ada server ScrcpyHub di $prefix.x:3007';
+      statusMessage = 'Tidak ada server ScrcpyHub di $prefix.x:3000';
       return null;
     } finally {
       scanningLan = false;

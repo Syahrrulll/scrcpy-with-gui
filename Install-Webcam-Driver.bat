@@ -50,7 +50,7 @@ if %errorlevel% equ 0 (
     color 0A
     echo  [SUKSES] "ScrcpyHub Virtual Camera" berhasil terdaftar di Windows!
     echo  Kamu sekarang bisa langsung memilihnya di Zoom, Discord, Meet, atau Chrome.
-    echo  Refresh halaman http://localhost:3007 pada tab HP Webcam untuk melihat status aktif.
+    echo  Refresh halaman http://localhost:3000 pada tab HP Webcam untuk melihat status aktif.
 ) else (
     color 0C
     echo  [GAGAL] Driver belum masuk ke registry. Coba klik kanan file ini -^> Run as administrator.

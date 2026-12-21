@@ -1931,6 +1931,7 @@ function initLiquidGlassGlint() {
 
 /* ── Init ─────────────────────────────────────────────────────────────────── */
 window.addEventListener('load', async () => {
+  document.querySelectorAll('.js-port').forEach(el => { el.textContent = el.textContent.replace('3000', location.port); }); // show the port the hub really runs on
   lucide.createIcons();
   initLiquidGlassGlint();
   updatePhoneClock();
