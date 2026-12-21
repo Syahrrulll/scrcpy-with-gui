@@ -18,7 +18,7 @@
     #lobby {
       position: fixed; inset: 0; z-index: 40;
       display: flex; align-items: center; justify-content: center;
-      padding: 18px; overflow-y: auto; touch-action: pan-y;
+      padding: 20px; overflow-y: auto; touch-action: pan-y;
       background: linear-gradient(135deg, #161618 0%, #0e0e10 65%);
     }
     #lobby.hidden { display: none; }
@@ -28,34 +28,34 @@
       border: 1px solid rgba(255,255,255,0.09);
       border-radius: 20px; padding: 20px;
       box-shadow: 0 20px 44px rgba(0,0,0,0.65);
-      display: flex; flex-direction: column; gap: 13px;
+      display: flex; flex-direction: column; gap: 12px;
     }
     .lobby-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .lobby-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .lobby-title { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
     .lobby-sub { font-size: 11.5px; color: #8e8e98; margin-top: 2px; }
     .pill {
-      padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
+      padding: 4px 12px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
       background: #252529; border: 1px solid rgba(255,255,255,0.09);
-      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
     }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; }
     .dot.warn { background: #a1a1aa; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    label.fld { display: flex; flex-direction: column; gap: 5px; font-size: 11px; font-weight: 600; color: #a1a1aa; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label.fld { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: #a1a1aa; }
     select, input {
-      width: 100%; padding: 10px 12px; border-radius: 10px;
+      width: 100%; padding: 12px 12px; border-radius: 10px;
       border: 1px solid rgba(255,255,255,0.09);
       background: #141416; color: #f4f4f5;
       font-size: 13px; font-family: inherit; outline: none; color-scheme: dark;
     }
     .btn-primary {
-      width: 100%; padding: 13px; border-radius: 999px; border: 1px solid #f4f4f5;
+      width: 100%; padding: 12px; border-radius: 999px; border: 1px solid #f4f4f5;
       background: #f4f4f5;
-      color: #111113; font-size: 13.5px; font-weight: 700; cursor: pointer;
+      color: #111113; font-size: 13.5px; font-weight: 600; cursor: pointer;
     }
     #lobby-err {
-      display: none; padding: 10px 12px; border-radius: 10px; font-size: 12px;
-      background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca;
+      display: none; padding: 12px 12px; border-radius: 10px; font-size: 12px;
+      background: rgba(248,113,113, 0.16); border: 1px solid rgba(248,113,113, 0.45); color: var(--red);
     }
 
     #stage {
@@ -69,14 +69,14 @@
 
     #hud {
       position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 30;
-      display: none; align-items: center; gap: 6px; padding: 5px 10px;
+      display: none; align-items: center; gap: 8px; padding: 4px 12px;
       background: rgba(20, 20, 22, 0.92); border: 1px solid rgba(255,255,255,0.14);
       border-radius: 999px; font-size: 11px; max-width: 96vw; overflow-x: auto;
     }
     #hud.visible { display: flex; }
     .hud-btn {
       background: #27272c; border: 1px solid rgba(255,255,255,0.12);
-      color: #e4e4e7; border-radius: 999px; padding: 5px 10px; font-size: 11px;
+      color: #e4e4e7; border-radius: 999px; padding: 4px 12px; font-size: 11px;
       font-weight: 600; cursor: pointer; white-space: nowrap;
     }
     .hud-btn.active { background: #f4f4f5; color: #111113; border-color: #f4f4f5; }
@@ -85,12 +85,12 @@
     #kbd-bar {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 35;
       background: rgba(20, 20, 22, 0.96); border-top: 1px solid rgba(255,255,255,0.12);
-      padding: 10px; display: none; flex-direction: column; gap: 8px;
+      padding: 12px; display: none; flex-direction: column; gap: 8px;
     }
     #kbd-bar.open { display: flex; }
-    .kbd-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .kbd-row { display: flex; gap: 8px; flex-wrap: wrap; }
     .kbd-key {
-      padding: 7px 11px; border-radius: 8px; font-size: 11px; font-weight: 600;
+      padding: 8px 12px; border-radius: 8px; font-size: 11px; font-weight: 600;
       background: #27272c; border: 1px solid rgba(255,255,255,0.12); color: #f4f4f5;
     }
 
@@ -104,7 +104,7 @@
     .pad-btn {
       border-radius: 14px; background: rgba(28, 28, 31, 0.72);
       border: 1.5px solid rgba(255,255,255,0.25); color: #f4f4f5;
-      font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center;
     }
     .pad-btn:active { background: #f4f4f5; color: #111113; transform: scale(0.94); }
   </style>
@@ -117,7 +117,7 @@
           <div class="lobby-title">ScrcpyHub GPU Stream</div>
           <div class="lobby-sub" id="lobby-sub">Hardware H.264 · WebCodecs / MSE 60 FPS</div>
         </div>
-        <span class="pill" id="lobby-pill"><span class="dot warn"></span> Memeriksa...</span>
+        <span class="pill" id="lobby-pill"><span class="dot warn"></span> Memeriksa…</span>
       </div>
 
       <div id="lobby-err"></div>
@@ -154,7 +154,7 @@
         </label>
         <label class="fld">
           Decoder Mode
-          <input type="text" id="decoder-badge" readonly value="Mendeteksi...">
+          <input type="text" id="decoder-badge" readonly value="Mendeteksi…">
         </label>
       </div>
 
@@ -168,18 +168,18 @@
   </div>
 
   <div id="hud">
-    <span id="stats-pill">CONNECTING...</span>
+    <span id="stats-pill">CONNECTING…</span>
     <button class="hud-btn active" id="btn-touch" onclick="toggleTouchMode()">Direct Touch</button>
     <button class="hud-btn" onclick="rightClick()">R-Click</button>
     <button class="hud-btn" onclick="toggleKbd()">Keyboard</button>
     <button class="hud-btn" id="btn-pad" onclick="togglePad()">WASD</button>
     <button class="hud-btn" onclick="toggleFull()">Full</button>
-    <button class="hud-btn" style="background:rgba(239,68,68,0.45)" onclick="disconnectView()">Menu</button>
+    <button class="hud-btn" style="background:rgba(248,113,113,0.45)" onclick="disconnectView()">Menu</button>
   </div>
 
   <div id="kbd-bar">
-    <div style="display:flex;gap:6px">
-      <input id="kbd-input" type="text" placeholder="Ketik teks ke PC lalu Kirim..." autocomplete="off">
+    <div style="display:flex;gap:8px">
+      <input id="kbd-input" type="text" placeholder="Ketik teks ke PC lalu Kirim…" autocomplete="off">
       <button class="hud-btn active" onclick="sendText()">Kirim</button>
       <button class="hud-btn" onclick="toggleKbd()">Tutup</button>
     </div>
@@ -255,7 +255,7 @@
       lobbyErr.style.display = 'none';
       const btn = document.getElementById('btn-connect');
       btn.disabled = true;
-      btn.textContent = 'MENYALAKAN GPU STREAM...';
+      btn.textContent = 'MENYALAKAN GPU STREAM…';
       try {
         const st = await (await fetch('/api/pcstream/status')).json();
         if (!st.running) {
