@@ -66,6 +66,7 @@ async function loadGlobalDevices() {
       selectedDeviceSerial = '';
       select.innerHTML = '<option value="">Tidak ada device terhubung</option>';
     }
+    syncDisconnectButton();
     
     await updateDeviceInfo();
   } catch (e) {
@@ -79,6 +80,7 @@ async function switchDevice() {
   
   // Always set selectedDeviceSerial – use empty string if none selected
   selectedDeviceSerial = select.value || '';
+  syncDisconnectButton();
   console.log('[DEVICE] Switched to:', selectedDeviceSerial || '(none)');
   
   // Notify websocket about target device switch
@@ -96,6 +98,27 @@ async function switchDevice() {
   if (activeSection === 'webcam' && typeof loadCameras === 'function') loadCameras();
 }
 
+// Wi-Fi devices can be disconnected from here; a USB device only by unplugging it (same rule as safety.js)
+const isNetworkSerial = (serial) => /:\d+$|\._adb/.test(serial || '');
+
+function syncDisconnectButton() {
+  const btn = document.getElementById('device-disconnect-btn');
+  if (!btn) return;
+  const net = isNetworkSerial(selectedDeviceSerial);
+  btn.disabled = !net;
+  btn.title = net || !selectedDeviceSerial ? 'Putuskan device' : 'Device USB: cabut kabel untuk memutus';
+}
+
+async function disconnectDevice() {
+  const serial = selectedDeviceSerial;
+  if (!isNetworkSerial(serial) || !confirm(`Putuskan ${serial}?`)) return;
+  try {
+    const res = await api('/api/devices/disconnect', 'POST', { serial });
+    if (res.success) toast(`${serial} diputus`, 'info');
+    else toast(`Gagal memutus: ${res.result || serial}`, 'error');
+  } catch (e) { toast('Gagal memutus: ' + e.message, 'error'); }
+  await loadGlobalDevices();
+}
 
 async function updateDeviceInfo() {
   // Always call API – server will return error if no device
@@ -175,7 +198,7 @@ async function loadDashboard() {
     battEl.textContent = `${batt}%`;
     const card = document.getElementById('device-card');
     card.classList.remove('offline');
-    card.style.setProperty('--batt', Math.max(0, Math.min(100, Number(batt) || 0)) + '%');
+    card.style.setProperty('--batt', Math.max(0, Math.min(100, Number(batt) || 0)) / 100); // scaleY of the screen fill
     battLabel.textContent = data.isCharging ? 'Baterai, mengisi' : 'Baterai';
     battEl.className = 'stat-value battery-value' + (batt < 20 ? ' low' : batt < 50 ? ' mid' : '');
 
@@ -183,14 +206,14 @@ async function loadDashboard() {
     document.getElementById('ram-used-label').textContent = `${data.ram.used} MB used`;
     document.getElementById('ram-total-label').textContent = `${data.ram.total} MB total`;
     const ramBar = document.getElementById('ram-bar');
-    ramBar.style.width = data.ram.pct + '%';
+    ramBar.style.transform = `scaleX(${(Number(data.ram.pct) || 0) / 100})`;
     ramBar.classList.toggle('danger', data.ram.pct > 80);
 
     document.getElementById('dash-storage').textContent = data.storage.pct + '%';
     document.getElementById('storage-used-label').textContent = data.storage.used + ' used';
     document.getElementById('storage-total-label').textContent = data.storage.total + ' total';
     const storBar = document.getElementById('storage-bar');
-    storBar.style.width = data.storage.pct + '%';
+    storBar.style.transform = `scaleX(${(Number(data.storage.pct) || 0) / 100})`;
     storBar.classList.toggle('danger', data.storage.pct > 80);
 
     // Update state toggles in Fix Center automatically

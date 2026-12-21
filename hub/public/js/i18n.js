@@ -14,6 +14,8 @@
     'Tidak ada device': 'No device',
     'Device terhubung': 'Device connected',
     'Tidak ada device terhubung': 'No devices connected',
+    'Putuskan device': 'Disconnect device',
+    'Device USB: cabut kabel untuk memutus': 'USB device: unplug the cable to disconnect',
     'Merekam': 'Recording',
 
     // dashboard
@@ -351,6 +353,7 @@
     ['Gagal cek driver: ', 'Could not check the driver: '],
     ['Gagal cek ffmpeg: ', 'Could not check ffmpeg: '],
     ['Gagal memuat: ', 'Could not load: '],
+    ['Gagal memutus: ', 'Could not disconnect: '],
     ['Gagal: ', 'Failed: '],
     ['Menerapkan: ', 'Applying: '],
     ['Disimpan ke Desktop: ', 'Saved to Desktop: '],
@@ -365,6 +368,8 @@
     [/^(\d+) aplikasi$/, (m) => `${m[1]} app${m[1] === '1' ? '' : 's'}`],
     [/^(.+) berhasil diinstall$/, (m) => `${m[1]} installed`],
     [/^(.+) diuninstall$/, (m) => `${m[1]} uninstalled`],
+    [/^Putuskan (.+)\?$/, (m) => `Disconnect ${m[1]}?`],
+    [/^(.+) diputus$/, (m) => `${m[1]} disconnected`],
     [/^Hapus "(.+)"\?$/, (m) => `Delete "${m[1]}"?`],
     [/^"(.+)" dihapus$/, (m) => `"${m[1]}" deleted`],
     [/^Connecting ke (.+)\.\.\.$/, (m) => `Connecting to ${m[1]}…`],

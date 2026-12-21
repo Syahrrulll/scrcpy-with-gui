@@ -13,7 +13,7 @@ const http = require('http');
 const WebSocket = require('ws');
 const OBSWebSocket = require('obs-websocket-js').default;
 const { parseBattery, parseMemory, parseStorage, parseFileList, webcamFilter } = require('./parse');
-const { SERIAL, PACKAGE, KEYCODE, HOST, shQuote, adbArgv, isAllowedHost, isAllowedOrigin } = require('./safety');
+const { SERIAL, PACKAGE, KEYCODE, HOST, isNetworkSerial, shQuote, adbArgv, isAllowedHost, isAllowedOrigin } = require('./safety');
 
 const app = express();
 const server = http.createServer(app);
@@ -23,7 +23,7 @@ const wss = new WebSocket.Server({
   verifyClient: ({ origin, req }) => isAllowedHost(req.headers.host, PORT) && isAllowedOrigin(origin, PORT)
 });
 
-const PORT = 3006;
+const PORT = 3007;
 const ADB = path.join(__dirname, '..', 'adb.exe').replace(/\\/g, '/');
 const SCRCPY = path.join(__dirname, '..', 'scrcpy.exe').replace(/\\/g, '/');
 let webcamClients = [];
@@ -777,6 +777,16 @@ app.post('/api/wireless/disconnect', async (req, res) => {
   if (!HOST.test(String(ip)) || !Number.isInteger(port) || port < 1 || port > 65535) return res.status(400).json({ error: 'Invalid IP or port' });
   try { const r = await adb(['disconnect', `${ip}:${port}`]); res.json({ success: true, result: r }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
+});
+
+// Disconnect one Wi-Fi device by its serial, as shown in the device list
+app.post('/api/devices/disconnect', async (req, res) => {
+  const { serial } = req.body;
+  if (!isNetworkSerial(serial)) return res.status(400).json({ error: 'Only Wi-Fi devices can be disconnected; unplug a USB device' });
+  try {
+    const result = await adb(['disconnect', serial]);
+    res.json({ success: /disconnected/i.test(result), result });
+  } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 // ── Scrcpy ────────────────────────────────────────────────────────────────────

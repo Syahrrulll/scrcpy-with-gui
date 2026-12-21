@@ -10,7 +10,7 @@ The interface is in Bahasa Indonesia, with an English switch in Settings.
 2. On the phone, turn on USB debugging in Developer options and connect it with a cable. Accept the "Allow USB debugging" prompt on the phone.
 3. Double-click `ScrcpyHub.bat`.
 
-The script starts the server and opens http://localhost:3006 in your browser. If `hub/node_modules` is missing, as in a fresh copy, it runs `npm install` first. Keep the console window open while you use the hub; closing it stops the server.
+The script starts the server and opens http://localhost:3007 in your browser. If `hub/node_modules` is missing, as in a fresh copy, it runs `npm install` first. Keep the console window open while you use the hub; closing it stops the server.
 
 To run plain scrcpy without the panel, use `scrcpy-noconsole.vbs`, or `scrcpy-console.bat` if you want to see its log.
 
@@ -44,7 +44,7 @@ There are three ways to get the picture into a video call:
 
 - ScrcpyHub Direct Driver registers a virtual camera with Windows. You install it from the Webcam page or Settings, and that needs Administrator rights.
 - OBS Studio Bridge sends the stream into an OBS scene and starts OBS Virtual Camera. It needs OBS Studio with its WebSocket server turned on (Tools > WebSocket Server Settings).
-- Web preview only shows the camera in the browser, at http://localhost:3006/api/webcam/preview.mjpg.
+- Web preview only shows the camera in the browser, at http://localhost:3007/api/webcam/preview.mjpg.
 
 OBS settings live in `hub/obs-config.json`: host, port, password, scene name and the path to `obs64.exe`. Set `password` to the one shown in OBS. If the phone blocks the camera, the hub falls back to mirroring the screen and tells you to open the Camera app on the phone.
 

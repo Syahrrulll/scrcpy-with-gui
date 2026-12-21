@@ -7,6 +7,10 @@ const PACKAGE = /^[A-Za-z][\w.]*$/;   // com.example.app
 const KEYCODE = /^(KEYCODE_[A-Z0-9_]+|\d+)$/;
 const HOST = /^[\w.-]+$/;             // ip or hostname, no port
 
+// Wi-Fi devices (192.168.1.5:5555, or adb-XXXX._adb-tls-connect._tcp from pairing) can be
+// disconnected with `adb disconnect`; a USB device only by unplugging it.
+const isNetworkSerial = (serial) => SERIAL.test(String(serial)) && /:\d+$|\._adb/.test(serial);
+
 // Quote one value for the phone's POSIX shell: 'it'\''s' -> it's
 function shQuote(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`;
@@ -36,4 +40,4 @@ function isAllowedOrigin(origin, port) {
   return origin === undefined || [`http://localhost:${port}`, `http://127.0.0.1:${port}`, `http://[::1]:${port}`].includes(origin);
 }
 
-module.exports = { SERIAL, PACKAGE, KEYCODE, HOST, shQuote, adbArgv, isAllowedHost, isAllowedOrigin };
+module.exports = { SERIAL, PACKAGE, KEYCODE, HOST, isNetworkSerial, shQuote, adbArgv, isAllowedHost, isAllowedOrigin };

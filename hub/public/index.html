@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ScrcpyHub — ADB & Scrcpy Manager</title>
+  <title>ScrcpyHub: ADB and scrcpy manager</title>
   <meta name="description" content="GUI companion app untuk scrcpy dan ADB.">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -68,9 +68,12 @@
     <!-- Device selector -->
     <div class="sidebar-device-picker">
       <div class="picker-label">Device</div>
-      <select id="global-device-selector" onchange="switchDevice()" class="input-field mono">
-        <option value="">Memuat device…</option>
-      </select>
+      <div class="picker-row">
+        <select id="global-device-selector" onchange="switchDevice()" class="input-field mono">
+          <option value="">Memuat device…</option>
+        </select>
+        <button class="btn btn-icon" id="device-disconnect-btn" onclick="disconnectDevice()" title="Putuskan device" aria-label="Putuskan device" disabled><i data-lucide="unplug"></i></button>
+      </div>
     </div>
 
     <div class="device-status">
@@ -114,7 +117,7 @@
             <div class="stat-value" id="dash-ram">—</div>
             <div class="stat-label">RAM terpakai</div>
             <div class="stat-meter">
-              <div class="progress-bar"><div class="progress-fill" id="ram-bar" style="width:0%"></div></div>
+              <div class="progress-bar"><div class="progress-fill" id="ram-bar"></div></div>
               <div class="meter-head"><span id="ram-used-label">— MB used</span><span id="ram-total-label">— MB total</span></div>
             </div>
           </div>
@@ -122,7 +125,7 @@
             <div class="stat-value" id="dash-storage">—</div>
             <div class="stat-label">Storage terpakai</div>
             <div class="stat-meter">
-              <div class="progress-bar"><div class="progress-fill" id="storage-bar" style="width:0%"></div></div>
+              <div class="progress-bar"><div class="progress-fill" id="storage-bar"></div></div>
               <div class="meter-head"><span id="storage-used-label">— used</span><span id="storage-total-label">— total</span></div>
             </div>
           </div>
@@ -322,7 +325,7 @@
         </div>
 
         <div class="card" id="obs-status-card">
-          <div class="status-card">
+          <div class="status-row">
             <div>
               <div class="card-title">OBS Studio</div>
               <div class="hint" id="obs-status-text">Tidak terhubung</div>
@@ -411,7 +414,7 @@
           </div>
           <div class="control-group">
             <div class="code-label">URL stream preview (MJPEG)</div>
-            <code class="code-block" id="wc-stream-url">http://localhost:3006/api/webcam/preview.mjpg</code>
+            <code class="code-block" id="wc-stream-url">http://localhost:3007/api/webcam/preview.mjpg</code>
             <div class="hint mt">Klik Mulai webcam, OBS Virtual Camera aktif otomatis, lalu pilih kamera itu di Zoom atau Discord.</div>
           </div>
           <div class="control-group">
@@ -430,7 +433,7 @@
           </div>
 
           <div id="wc-preview-container" class="preview-frame" style="display:none">
-            <img id="wc-preview-img" src="" alt="Preview webcam">
+            <img id="wc-preview-img" alt="Preview webcam">
             <div class="live-tag">Live</div>
           </div>
 
@@ -827,7 +830,6 @@
 
       <div class="terminal-wrapper tall">
         <div class="terminal-topbar">
-          <div class="terminal-dots"><div class="terminal-dot"></div><div class="terminal-dot"></div><div class="terminal-dot"></div></div>
           <div class="terminal-title">logcat</div>
           <div id="logcat-status" class="logcat-status">● Stopped</div>
         </div>
@@ -908,7 +910,6 @@
 
       <div class="terminal-wrapper">
         <div class="terminal-topbar">
-          <div class="terminal-dots"><div class="terminal-dot"></div><div class="terminal-dot"></div><div class="terminal-dot"></div></div>
           <div class="terminal-title" id="term-device-title">adb shell</div>
           <button class="btn btn-sm spacer" onclick="clearTerminal()">Clear</button>
           <button class="btn btn-sm" id="term-connect-btn" onclick="toggleTerminal()">Connect</button>
@@ -966,7 +967,7 @@
           <div class="kv-list">
             <div class="kv"><span>ScrcpyHub</span><span>v2.0</span></div>
             <div class="kv"><span>scrcpy</span><span>3.3.4</span></div>
-            <div class="kv"><span>Server port</span><span>3006</span></div>
+            <div class="kv"><span>Server port</span><span>3007</span></div>
             <div class="kv"><span>ADB path</span><span class="mono">../adb.exe</span></div>
           </div>
         </div>
