@@ -1,8 +1,19 @@
 # dependencies: ScrcpyHub.bat runs npm install when missing
 hub/node_modules/
 
-# personal settings, written by the hub
+# personal data, written by the hub
 hub/settings.json
+hub/saved-devices.json
+hub/stream-apps.json
+
+# Large binary (>100 MB GitHub limit), kept locally on disk
+bin/ffmpeg/ffmpeg.exe
+
+# build caches
+hub/__pycache__/
+hub/scripts/__pycache__/
+mobile/build/
+mobile/.dart_tool/
 
 # stray test output
 /-

@@ -3,1012 +3,1729 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ScrcpyHub: ADB and scrcpy manager</title>
-  <meta name="description" content="GUI companion app untuk scrcpy dan ADB.">
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <meta name="theme-color" content="#181614">
+  <title>ScrcpyHub — Monochrome Bento Studio</title>
+  <meta name="description" content="Minimalist Bento GUI untuk scrcpy, GPU PC-to-HP Stream, HP Webcam, dan ADB.">
+  <meta name="theme-color" content="#0b0b0d">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
 </head>
 <body>
+
+<div class="ambient-bg" aria-hidden="true"></div>
+
 <div class="app">
-  <!-- ── Sidebar ── -->
+  <!-- ── Far-Left Slim Icon Rail (Bento OS Shell) ── -->
   <aside class="sidebar">
     <div class="sidebar-logo">
-      <img class="logo-mark" src="/brand/logo-small.svg" alt="" width="40" height="40">
-      <div>
-        <h1>ScrcpyHub</h1>
-        <p>ADB dan scrcpy, v2.0</p>
+      <div class="brand-badge" onclick="navigateToSection('dashboard')" title="ScrcpyHub">
+        <i data-lucide="smartphone"></i>
       </div>
     </div>
 
-    <span class="nav-section-label"><span class="tape">Main</span></span>
-    <a class="nav-item active" data-section="dashboard">
-      <i data-lucide="layout-dashboard"></i> Dashboard
-    </a>
-    <a class="nav-item" data-section="launcher">
-      <i data-lucide="monitor-smartphone"></i> Screen mirror
-    </a>
-    <a class="nav-item" data-section="webcam">
-      <i data-lucide="camera"></i> Webcam
-    </a>
+    <div class="rail-divider"></div>
 
-    <span class="nav-section-label"><span class="tape">Tools</span></span>
-    <a class="nav-item" data-section="toolbox">
-      <i data-lucide="wrench"></i> ADB toolbox
-    </a>
-    <a class="nav-item" data-section="fixcenter">
-      <i data-lucide="shield-check"></i> Fix center
-    </a>
-    <a class="nav-item" data-section="apps">
-      <i data-lucide="package"></i> App manager
-    </a>
-    <a class="nav-item" data-section="files">
-      <i data-lucide="folder-open"></i> File manager
-    </a>
-    <a class="nav-item" data-section="logcat">
-      <i data-lucide="scroll-text"></i> Logcat
-    </a>
+    <div class="nav-list">
+      <span class="nav-section-label">Main</span>
+      <a class="nav-item active" data-section="dashboard" data-tooltip="Dashboard">
+        <i data-lucide="layout-grid"></i>
+      </a>
+      <a class="nav-item" data-section="launcher" data-tooltip="Screen Mirror">
+        <i data-lucide="monitor-smartphone"></i>
+      </a>
+      <a class="nav-item" data-section="pcstream" data-tooltip="PC → HP Stream (GPU)">
+        <i data-lucide="cast"></i>
+      </a>
+      <a class="nav-item" data-section="webcam" data-tooltip="HP Webcam">
+        <i data-lucide="camera"></i>
+      </a>
 
-    <span class="nav-section-label"><span class="tape">Connection</span></span>
-    <a class="nav-item" data-section="wireless">
-      <i data-lucide="wifi"></i> Wireless ADB
-    </a>
-    <a class="nav-item" data-section="terminal">
-      <i data-lucide="terminal"></i> ADB shell
-    </a>
+      <span class="nav-section-label">Tools</span>
+      <a class="nav-item" data-section="toolbox" data-tooltip="ADB Toolbox">
+        <i data-lucide="wrench"></i>
+      </a>
+      <a class="nav-item" data-section="ram" data-tooltip="RAM Cleaner">
+        <i data-lucide="cpu"></i>
+      </a>
+      <a class="nav-item" data-section="fixcenter" data-tooltip="Fix Center">
+        <i data-lucide="shield-check"></i>
+      </a>
+      <a class="nav-item" data-section="apps" data-tooltip="App Manager">
+        <i data-lucide="package"></i>
+      </a>
+      <a class="nav-item" data-section="files" data-tooltip="File Manager">
+        <i data-lucide="folder-open"></i>
+      </a>
+      <a class="nav-item" data-section="logcat" data-tooltip="Logcat">
+        <i data-lucide="scroll-text"></i>
+      </a>
 
-    <span class="nav-section-label"><span class="tape">Config</span></span>
-    <a class="nav-item" data-section="settings">
-      <i data-lucide="settings"></i> Settings
-    </a>
-
-    <!-- Device selector -->
-    <div class="sidebar-device-picker">
-      <div class="picker-label">Device</div>
-      <div class="picker-row">
-        <select id="global-device-selector" onchange="switchDevice()" class="input-field mono">
-          <option value="">Memuat device…</option>
-        </select>
-        <button class="btn btn-icon" id="device-disconnect-btn" onclick="disconnectDevice()" title="Putuskan device" aria-label="Putuskan device" disabled><i data-lucide="unplug"></i></button>
-      </div>
+      <span class="nav-section-label">System</span>
+      <a class="nav-item" data-section="wireless" data-tooltip="Connect Hub">
+        <i data-lucide="wifi"></i>
+      </a>
+      <a class="nav-item" data-section="terminal" data-tooltip="ADB Shell">
+        <i data-lucide="terminal"></i>
+      </a>
     </div>
 
-    <div class="device-status">
-      <div class="device-badge">
-        <div class="device-dot" id="sidebar-dot"></div>
-        <div class="device-info-small">
-          <strong id="sidebar-model">Tidak ada device</strong>
-          <span id="sidebar-battery">—</span>
-        </div>
-        <div id="rec-indicator" style="display:none;margin-left:auto" title="Merekam">
-          <div class="rec-dot"></div>
-        </div>
-      </div>
+    <div class="rail-footer">
+      <button class="rail-status-btn" onclick="scanAndRefreshDevices()" title="Scan & Refresh ADB">
+        <i data-lucide="refresh-cw"></i>
+        <span class="device-dot" id="sidebar-dot"></span>
+      </button>
+      <a class="nav-item" data-section="settings" data-tooltip="Settings" style="width:38px;height:38px;border-radius:50%">
+        <i data-lucide="settings"></i>
+      </a>
     </div>
   </aside>
 
-  <!-- ── Main ── -->
-  <main class="main">
-
-    <!-- ── Dashboard ── -->
-    <section class="section active" id="section-dashboard">
-      <div class="section-title">Dashboard</div>
-      <div class="section-sub">Status perangkat dan aksi cepat</div>
-
-      <div class="dash-hero">
-        <div class="device-card offline" id="device-card">
-          <div class="device-phone" aria-hidden="true"><div class="screen"></div></div>
-          <div style="min-width:0">
-            <div class="device-name" id="dash-model">Mendeteksi…</div>
-            <div class="device-sub" id="dash-sub">Hubungkan perangkat via USB</div>
-            <div class="device-uptime" id="dash-uptime"></div>
-          </div>
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-value battery-value" id="dash-battery">—</div>
-            <div class="stat-label" id="dash-battery-label">Baterai</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-value" id="dash-ram">—</div>
-            <div class="stat-label">RAM terpakai</div>
-            <div class="stat-meter">
-              <div class="progress-bar"><div class="progress-fill" id="ram-bar"></div></div>
-              <div class="meter-head"><span id="ram-used-label">— MB used</span><span id="ram-total-label">— MB total</span></div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-value" id="dash-storage">—</div>
-            <div class="stat-label">Storage terpakai</div>
-            <div class="stat-meter">
-              <div class="progress-bar"><div class="progress-fill" id="storage-bar"></div></div>
-              <div class="meter-head"><span id="storage-used-label">— used</span><span id="storage-total-label">— total</span></div>
-            </div>
-          </div>
-        </div>
+  <!-- ── Right Column: Monochrome Top Utility Bar + Bento Workspace ── -->
+  <div class="main-column">
+    <header class="topbar">
+      <div class="global-search-wrap">
+        <i data-lucide="search"></i>
+        <input type="text" id="global-search-input" class="global-search-input"
+               placeholder="Search modules, fixes, actions..." autocomplete="off">
+        <span class="kbd-hint">Ctrl K</span>
+        <div class="search-results-pop" id="global-search-results"></div>
       </div>
 
-      <div class="dash-grid">
-        <div class="card">
-          <div class="card-title">CPU dan sistem</div>
-          <div class="kv-list">
-            <div class="kv"><span>Suhu</span><span id="dash-cpu-temp">—</span></div>
-            <div class="kv"><span>Kernel</span><span id="dash-kernel" class="mono">—</span></div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-title">Jaringan</div>
-          <div class="kv-list">
-            <div class="kv"><span>WiFi SSID</span><span id="dash-wifi-ssid">—</span></div>
-            <div class="kv"><span>Sinyal</span><span id="dash-wifi-signal">—</span></div>
-            <div class="kv"><span>Link speed</span><span id="dash-wifi-speed">—</span></div>
-          </div>
-        </div>
+      <div class="live-server-pill">
+        <span class="dot"></span>
+        <span>:3007</span>
       </div>
 
-      <div class="dash-grid">
-        <div class="card">
-          <div class="card-title">Layar</div>
-          <div class="kv-list">
-            <div class="kv"><span>Resolusi</span><span id="dash-display-res">—</span></div>
-            <div class="kv"><span>Kecerahan</span><span id="dash-brightness">—</span></div>
-            <div class="kv"><span>Orientasi</span><span id="dash-orientation">—</span></div>
+      <div class="topbar-right">
+        <select id="global-device-selector" onchange="switchDevice()" class="topbar-select" title="Pilih perangkat ADB">
+          <option value="">Scanning ADB...</option>
+        </select>
+
+        <div class="topbar-device-pill" onclick="loadGlobalDevices();loadDashboard()" title="Refresh status perangkat">
+          <div class="device-avatar-mini">
+            <i data-lucide="smartphone"></i>
+          </div>
+          <div>
+            <strong id="topbar-model">Mendeteksi...</strong>
+            <span id="topbar-meta">ADB</span>
+          </div>
+          <div id="rec-indicator" style="display:none">
+            <div style="width:7px;height:7px;border-radius:50%;background:var(--red);animation:pulse-red 1s infinite"></div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-title">Volume</div>
-          <div class="kv-list">
-            <div class="kv"><span>Media</span><span id="dash-vol-music">—</span></div>
-            <div class="kv"><span>Ringtone</span><span id="dash-vol-ring">—</span></div>
-            <div class="kv"><span>Alarm</span><span id="dash-vol-alarm">—</span></div>
-          </div>
-        </div>
+
+        <button class="topbar-icon-btn" onclick="navigateToSection('wireless')" title="Connect Hub">
+          <i data-lucide="plus"></i>
+        </button>
+
+        <button class="topbar-icon-btn" onclick="navigateToSection('logcat')" title="Logcat">
+          <i data-lucide="bell"></i>
+          <span class="badge-dot"></span>
+        </button>
       </div>
+    </header>
 
-      <div class="card mb-16">
-        <div class="card-title">Aksi cepat</div>
-        <div class="qa-groups">
-          <div class="qa-group">
-            <div class="qa-group-label">Layar</div>
-            <div class="qa-grid">
-              <button class="qa-btn" onclick="quickAction('screenshot')"><i data-lucide="camera"></i> Screenshot</button>
-              <button class="qa-btn" id="qa-record" onclick="toggleRecord()"><i data-lucide="video"></i> Record</button>
-              <button class="qa-btn" onclick="quickAction('wakeup')"><i data-lucide="sun"></i> Nyalakan layar</button>
-              <button class="qa-btn" onclick="quickAction('lock')"><i data-lucide="lock"></i> Kunci layar</button>
-              <button class="qa-btn" onclick="quickAction('min-brightness')"><i data-lucide="moon"></i> Redup</button>
-              <button class="qa-btn" onclick="quickAction('max-brightness')"><i data-lucide="sun-medium"></i> Paling terang</button>
-              <button class="qa-btn" onclick="quickAction('mirror')"><i data-lucide="monitor-smartphone"></i> Mulai mirror</button>
-            </div>
-          </div>
-          <div class="qa-group">
-            <div class="qa-group-label">Navigasi</div>
-            <div class="qa-grid">
-              <button class="qa-btn" onclick="quickAction('home')"><i data-lucide="home"></i> Home</button>
-              <button class="qa-btn" onclick="quickAction('back')"><i data-lucide="arrow-left"></i> Back</button>
-              <button class="qa-btn" onclick="quickAction('recent')"><i data-lucide="layers"></i> Recents</button>
-            </div>
-          </div>
-          <div class="qa-group">
-            <div class="qa-group-label">Suara dan koneksi</div>
-            <div class="qa-grid">
-              <button class="qa-btn" onclick="quickAction('mute')"><i data-lucide="volume-x"></i> Mute</button>
-              <button class="qa-btn" onclick="quickAction('airplane')"><i data-lucide="plane"></i> Mode pesawat</button>
-              <button class="qa-btn" onclick="quickAction('flashlight')"><i data-lucide="flashlight"></i> Senter</button>
-              <button class="qa-btn" onclick="quickAction('music')"><i data-lucide="music"></i> Musik</button>
-            </div>
-          </div>
-          <div class="qa-group">
-            <div class="qa-group-label">Aplikasi</div>
-            <div class="qa-grid">
-              <button class="qa-btn" onclick="quickAction('camera-app')"><i data-lucide="aperture"></i> Aplikasi kamera</button>
-              <button class="qa-btn" onclick="quickAction('browser')"><i data-lucide="globe"></i> Browser</button>
-              <button class="qa-btn" onclick="quickAction('settings-app')"><i data-lucide="sliders-horizontal"></i> Pengaturan HP</button>
-              <button class="qa-btn" onclick="quickAction('copy-notification')"><i data-lucide="clipboard"></i> Salin notifikasi</button>
-              <button class="qa-btn" onclick="openDesktopFolder()"><i data-lucide="folder-open"></i> Buka folder</button>
-            </div>
-          </div>
-          <div class="qa-group">
-            <div class="qa-group-label">Sistem</div>
-            <div class="qa-grid">
-              <button class="qa-btn warning" onclick="rebootDevice('normal')"><i data-lucide="refresh-cw"></i> Reboot</button>
-              <button class="qa-btn warning" onclick="quickAction('clear-cache')"><i data-lucide="trash-2"></i> Hapus cache</button>
-              <button class="qa-btn warning" onclick="quickAction('clean-ram')"><i data-lucide="cpu"></i> Bersihkan RAM</button>
-              <button class="qa-btn" onclick="quickAction('restart-ui')"><i data-lucide="rotate-ccw"></i> Restart UI</button>
-            </div>
-          </div>
+    <main class="main">
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           01 — DASHBOARD (ASYMMETRIC MONOCHROME BENTO GRID)
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section active" id="section-dashboard">
+
+        <!-- Row 0: Quick Tactile Pill Strip (Image 2 Inspired) -->
+        <div class="qa-strip">
+          <button class="qa-pill" onclick="quickAction('screenshot')"><i data-lucide="camera"></i> Screenshot</button>
+          <button class="qa-pill" id="qa-record" onclick="toggleRecord()"><i data-lucide="video"></i> Record</button>
+          <button class="qa-pill" onclick="quickAction('wakeup')"><i data-lucide="sun"></i> Wake</button>
+          <button class="qa-pill" onclick="quickAction('lock')"><i data-lucide="lock"></i> Lock</button>
+          <button class="qa-pill" onclick="quickAction('clean-ram')"><i data-lucide="sparkles"></i> Clean RAM</button>
+          <button class="qa-pill" onclick="quickAction('flashlight')"><i data-lucide="zap"></i> Flashlight</button>
+          <button class="qa-pill" onclick="quickAction('mute')"><i data-lucide="volume-x"></i> Mute</button>
+          <button class="qa-pill" onclick="rebootDevice('normal')"><i data-lucide="refresh-cw"></i> Reboot</button>
+          <button class="qa-pill" style="margin-left:auto" onclick="openDesktopFolder()"><i data-lucide="folder-open"></i> Desktop Folder</button>
         </div>
-      </div>
 
-      <!-- Saved files -->
-      <div class="card mb-16" id="saved-files-card">
-        <div class="card-title row">
-          <span>File tersimpan di Desktop</span>
-          <button class="btn btn-sm btn-icon" onclick="loadSavedFiles()" title="Muat ulang"><i data-lucide="refresh-cw"></i></button>
-        </div>
-        <div id="saved-files-list" class="saved-files-list"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Kirim teks ke HP</div>
-        <div class="input-row">
-          <input type="text" class="input-field" id="quick-text-input" placeholder="Teks untuk diketik di HP">
-          <button class="btn" onclick="sendText()"><i data-lucide="send"></i> Kirim</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Screen mirror ── -->
-    <section class="section" id="section-launcher">
-      <div class="section-title">Screen mirror</div>
-      <div class="section-sub">Tampilkan dan kendalikan layar HP di PC dengan scrcpy</div>
-
-      <div class="launcher-grid">
-        <div class="stack">
-          <div class="card">
-            <div class="card-title">Video dan tampilan</div>
-            <div class="control-group">
-              <div class="control-label">Resolusi maksimal <span><span id="res-val">720</span>p</span></div>
-              <input type="range" class="slider" id="slider-res" min="480" max="1080" step="120" value="720" oninput="document.getElementById('res-val').textContent=this.value;updateCmdPreview()">
+        <!-- Row 1: Wide Main Device Bento Tile (2fr) + Right Highlighted List Tile (1fr) -->
+        <div class="bento-row-top">
+          <div class="bento-hero" id="device-card">
+            <div class="bento-hero-top">
+              <div class="bento-pill-tag">
+                <span class="device-dot connected" style="width:6px;height:6px"></span>
+                <span id="sidebar-model">Tidak ada device</span>
+                <span style="color:var(--text-muted)">·</span>
+                <span id="sidebar-battery" style="color:var(--text-dim);font-family:'JetBrains Mono',monospace">—</span>
+              </div>
+              <div class="bento-top-pills">
+                <button class="bento-mode-pill" onclick="navigateToSection('launcher')"><i data-lucide="monitor-smartphone"></i> Mirror</button>
+                <button class="bento-mode-pill" onclick="navigateToSection('pcstream')"><i data-lucide="cast"></i> PC → HP</button>
+                <button class="bento-mode-pill" onclick="navigateToSection('webcam')"><i data-lucide="camera"></i> Webcam</button>
+                <button class="bento-mode-pill" onclick="navigateToSection('files')"><i data-lucide="folder-open"></i> Files</button>
+              </div>
             </div>
-            <div class="control-group">
-              <div class="control-label">Bitrate <span><span id="br-val">8</span> Mbps</span></div>
-              <input type="range" class="slider" id="slider-br" min="2" max="20" step="1" value="8" oninput="document.getElementById('br-val').textContent=this.value;updateCmdPreview()">
+
+            <div class="bento-hero-body">
+              <div>
+                <div class="hero-title" id="dash-model">Mendeteksi...</div>
+                <div class="hero-subtitle">Scrcpy 3.3.4 · GPU H.264 Studio</div>
+                <div class="hero-desc" id="dash-sub">Hubungkan Android via USB atau Wireless ADB untuk mirror 60 FPS, GPU PC-to-HP stream, dan kontrol hardware penuh.</div>
+
+                <div class="bento-metrics-strip">
+                  <div class="bento-metric-cell">
+                    <span>Display</span>
+                    <strong id="hero-res-chip">1080p HD</strong>
+                  </div>
+                  <div class="bento-metric-cell">
+                    <span>Thermal</span>
+                    <strong id="hero-temp-chip">CPU —</strong>
+                  </div>
+                  <div class="bento-metric-cell">
+                    <span>Uptime</span>
+                    <strong id="dash-uptime">—</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Minimal Architectural Monochrome Device Silhouette -->
+              <div class="bento-device-wire">
+                <div class="bento-device-notch"></div>
+                <div>
+                  <div class="bento-device-clock" id="phone-live-clock">22:18</div>
+                  <div class="bento-device-sub" id="phone-live-sub">Android · ADB</div>
+                </div>
+                <div class="bento-device-hud">
+                  <div class="bento-device-hud-val" id="phone-hud-batt">Battery —</div>
+                  <div class="bento-device-hud-sub" id="phone-hud-ram">RAM — · H.264</div>
+                </div>
+              </div>
             </div>
-            <div class="control-group">
-              <div class="control-label">FPS maksimal <span id="fps-val">60</span></div>
-              <input type="range" class="slider" id="slider-fps" min="15" max="120" step="15" value="60" oninput="document.getElementById('fps-val').textContent=this.value;updateCmdPreview()">
-            </div>
-            <div class="control-group">
-              <div class="control-label">Rotasi</div>
-              <div class="toggle-group" id="rotation-group">
-                <button class="toggle-btn active" data-val="0">0° portrait</button>
-                <button class="toggle-btn" data-val="1">90°</button>
-                <button class="toggle-btn" data-val="2">180°</button>
-                <button class="toggle-btn" data-val="3">270°</button>
+
+            <div class="bento-hero-foot">
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn-crimson" onclick="quickAction('mirror')">
+                  <i data-lucide="play"></i> Launch Mirror
+                </button>
+                <button class="btn-glass" onclick="navigateToSection('pcstream')">
+                  <i data-lucide="cast"></i> PC → HP GPU Stream
+                </button>
+              </div>
+              <div class="bento-dots-indicator" title="Live 60 FPS">
+                <i class="on"></i><i></i><i></i>
               </div>
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-title">Opsi tambahan</div>
-            <div class="toggle-group" id="options-group">
-              <button class="toggle-btn active" data-opt="stayAwake">Stay awake</button>
-              <button class="toggle-btn" data-opt="noAudio">Tanpa audio</button>
-              <button class="toggle-btn" data-opt="fullscreen">Fullscreen</button>
-              <button class="toggle-btn" data-opt="alwaysOnTop">Always on top</button>
-              <button class="toggle-btn" data-opt="borderless">Borderless</button>
-              <button class="toggle-btn" data-opt="noControl">Hanya lihat</button>
-              <button class="toggle-btn" data-opt="record">Record</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="launch-panel">
-          <div class="mirror-preview" id="mirror-preview" data-rot="0" aria-hidden="true">
-            <div class="device-phone"><div class="screen">
-              <div class="mirror-spec"><strong id="mirror-spec-res">720p</strong><span id="mirror-spec-fps">60 fps</span></div>
-            </div></div>
-          </div>
-          <div>
-            <div class="subhead">Status</div>
-            <div class="status-line">
-              <div class="device-dot" id="scrcpy-status-dot"></div>
-              <span id="scrcpy-status-text">Tidak berjalan</span>
-            </div>
-          </div>
-          <div class="divider">
-            <div class="code-label">Perintah</div>
-            <code class="code-block" id="scrcpy-cmd-preview">scrcpy --max-size 720 ...</code>
-          </div>
-          <button class="btn-launch" id="btn-launch" onclick="launchScrcpy()"><i data-lucide="play"></i> Mulai mirror</button>
-          <button class="btn-stop" id="btn-stop" onclick="stopScrcpy()">Stop</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Webcam ── -->
-    <section class="section" id="section-webcam">
-      <div class="section-title">Webcam</div>
-      <div class="section-sub">Pakai kamera HP sebagai webcam PC di Zoom, Discord atau OBS</div>
-
-      <div class="dash-grid">
-        <div class="card status-card" id="ffmpeg-status-card">
-          <div>
-            <div class="card-title">ffmpeg</div>
-            <div class="hint" id="ffmpeg-status-text">Mengecek…</div>
-          </div>
-          <div id="ffmpeg-status-dot" class="device-dot"></div>
-        </div>
-
-        <div class="card" id="obs-status-card">
-          <div class="status-row">
-            <div>
-              <div class="card-title">OBS Studio</div>
-              <div class="hint" id="obs-status-text">Tidak terhubung</div>
-            </div>
-            <div id="obs-status-dot" class="device-dot"></div>
-          </div>
-          <button class="btn btn-sm mt-12" onclick="testOBSConnection()"><i data-lucide="plug"></i> Tes koneksi OBS</button>
-        </div>
-      </div>
-
-      <!-- Virtual camera method -->
-      <div class="card mb-16">
-        <div class="control-group">
-          <div class="control-label">Metode virtual camera</div>
-          <select class="input-field" id="vcam-method" onchange="updateVCamMethod()">
-            <option value="obs-driver">ScrcpyHub Direct Driver (mandiri, tanpa OBS)</option>
-            <option value="obs-automation">OBS Studio Bridge (perlu OBS Studio)</option>
-            <option value="preview-only">Web preview saja (hanya tampil di dashboard)</option>
-          </select>
-          <div class="hint mt" id="vcam-method-hint">Pilih <strong>ScrcpyHub Direct Driver</strong> untuk mendaftarkan kamera langsung ke Windows. Pilih OBS Studio Bridge jika gambar perlu lewat OBS Studio.</div>
-        </div>
-        <div class="control-group">
-          <div class="control-label">Rotasi</div>
-          <select class="input-field" id="wc-rotation">
-            <option value="0">0° (portrait)</option>
-            <option value="1">90°</option>
-            <option value="2">180°</option>
-            <option value="3">270°</option>
-          </select>
-        </div>
-        <div class="control-group">
-          <div class="control-label">Flip kamera</div>
-          <div class="check-row">
-            <label class="check"><input type="checkbox" id="wc-flip-horizontal"> Horizontal</label>
-            <label class="check"><input type="checkbox" id="wc-flip-vertical"> Vertikal</label>
-          </div>
-        </div>
-        <div class="control-group">
-          <div class="control-label">Zoom <span id="wc-zoom-val">1.0x</span></div>
-          <input type="range" class="slider" id="wc-zoom" min="10" max="40" value="10" step="1"
-            oninput="document.getElementById('wc-zoom-val').textContent=(this.value/10).toFixed(1)+'x'">
-          <div class="hint">1.0x normal, 4.0x maksimal</div>
-        </div>
-      </div>
-
-      <div class="launcher-grid">
-        <div class="card">
-          <div class="card-title">Kamera HP</div>
-          <div class="control-group">
-            <div class="control-label">Camera ID</div>
-            <div class="input-row">
-              <select class="input-field" id="wc-camera-id" onchange="updateWebcamPreview()">
-                <option value="0">Kamera belakang utama (ID 0)</option>
-                <option value="1">Kamera depan (ID 1)</option>
-                <option value="2">Kamera belakang 2 (ID 2)</option>
-                <option value="3">Kamera belakang 3 (ID 3)</option>
-                <option value="4">Kamera belakang 4 (ID 4)</option>
-              </select>
-              <button class="btn btn-icon" onclick="if(typeof loadCameras==='function')loadCameras();else alert('Muat ulang halaman')" title="Muat ulang daftar kamera">
+          <!-- Right Tall Panel (Signature Off-White Active Row like Reference Image 1) -->
+          <div class="telemetry-panel">
+            <div class="telemetry-head">
+              <h3>Live Telemetry</h3>
+              <button class="icon-circle-xs" onclick="loadDashboard()" title="Refresh Telemetry">
                 <i data-lucide="refresh-cw"></i>
               </button>
             </div>
-            <div class="hint mt" id="wc-camera-loading-status">Mendeteksi kamera HP…</div>
-          </div>
-          <div class="control-group">
-            <div class="control-label">Resolusi kamera</div>
-            <select class="input-field" id="wc-resolution" onchange="updateWebcamPreview()">
-              <option value="1920x1080">1080p (1920×1080)</option>
-              <option value="1280x720" selected>720p (1280×720), disarankan</option>
-              <option value="960x540">540p (960×540)</option>
-              <option value="640x480">480p (640×480)</option>
-            </select>
-          </div>
-          <div class="control-group">
-            <div class="control-label">Frame rate kamera</div>
-            <select class="input-field" id="wc-fps" onchange="updateWebcamPreview()">
-              <option value="60">60 FPS</option>
-              <option value="30">30 FPS</option>
-              <option value="15" selected>15 FPS (stabil)</option>
-              <option value="24">24 FPS (sinematik)</option>
-            </select>
-          </div>
-          <div class="control-group">
-            <label class="check"><input type="checkbox" id="wc-show-window"> Tampilkan jendela scrcpy</label>
-            <div class="hint mt">Munculkan jendela scrcpy di desktop untuk melihat status kamera atau debugging. Biarkan kosong untuk berjalan tersembunyi.</div>
-          </div>
-          <div class="control-group">
-            <div class="code-label">URL stream preview (MJPEG)</div>
-            <code class="code-block" id="wc-stream-url">http://localhost:3007/api/webcam/preview.mjpg</code>
-            <div class="hint mt">Klik Mulai webcam, OBS Virtual Camera aktif otomatis, lalu pilih kamera itu di Zoom atau Discord.</div>
-          </div>
-          <div class="control-group">
-            <div class="code-label">Perintah scrcpy</div>
-            <code class="code-block" id="wc-cmd-preview">scrcpy --video-source=camera ...</code>
-          </div>
-        </div>
 
-        <div class="launch-panel">
-          <div>
-            <div class="subhead">Status webcam</div>
-            <div class="status-line">
-              <div class="device-dot" id="webcam-status-dot"></div>
-              <span id="webcam-status-text">Tidak aktif</span>
-            </div>
-          </div>
-
-          <div id="wc-preview-container" class="preview-frame" style="display:none">
-            <img id="wc-preview-img" alt="Preview webcam">
-            <div class="live-tag">Live</div>
-          </div>
-
-          <div class="divider">
-            <div class="subhead" style="margin-bottom:12px">Cara kerja</div>
-            <div class="steps">
-              <p class="step">Pastikan HP terhubung lewat USB atau Wireless ADB</p>
-              <p class="step">Pastikan ffmpeg tersedia (lihat status di atas)</p>
-              <p class="step">Pilih kamera, lalu klik Mulai webcam</p>
-              <p class="step">OBS Virtual Camera aktif otomatis. Pilih "OBS Virtual Camera" di Zoom atau Discord.</p>
-            </div>
-          </div>
-
-          <!-- Virtual camera driver -->
-          <div class="sub-panel">
-            <div class="sub-panel-head">
-              <span>Virtual camera driver</span>
-              <button class="btn btn-sm btn-icon" onclick="checkDriverStatus()" title="Cek ulang status"><i data-lucide="refresh-cw"></i></button>
-            </div>
-            <div id="driver-status-msg" class="hint" style="margin-bottom:12px">Mengecek driver…</div>
-            <div class="btn-row">
-              <button class="qa-btn" onclick="installDriver()" id="btn-install-driver"><i data-lucide="download"></i> Install</button>
-              <button class="qa-btn danger" onclick="uninstallDriver()"><i data-lucide="trash-2"></i> Uninstall</button>
-            </div>
-            <div class="hint mt">Install driver perlu hak Administrator</div>
-          </div>
-
-          <!-- DirectShow cameras -->
-          <div class="sub-panel">
-            <div class="sub-panel-head">
-              <span>Kamera DirectShow di Windows</span>
-              <button class="btn btn-sm btn-icon" onclick="loadSystemDrivers()" title="Muat ulang daftar kamera"><i data-lucide="refresh-cw"></i></button>
-            </div>
-            <div id="system-drivers-list" class="driver-list">
-              <div class="hint">Mengecek kamera…</div>
-            </div>
-          </div>
-
-          <button class="btn-launch" id="btn-webcam-start" onclick="launchWebcam()"><i data-lucide="camera"></i> Mulai webcam</button>
-          <button class="btn-stop" id="btn-webcam-stop" onclick="stopWebcam()">Stop webcam</button>
-        </div>
-      </div>
-    </section>
-
-
-    <!-- ── ADB Toolbox ── -->
-    <section class="section" id="section-toolbox">
-      <div class="section-title">ADB toolbox</div>
-      <div class="section-sub">Kecerahan, volume, APK, reboot dan tombol fisik HP</div>
-
-      <div class="dash-grid">
-        <div class="card">
-          <div class="card-title">Kecerahan layar</div>
-          <div class="control-label">Brightness <span><span id="brightness-val">128</span>/255</span></div>
-          <input type="range" class="slider" id="brightness-slider" min="0" max="255" value="128"
-            oninput="document.getElementById('brightness-val').textContent=this.value"
-            onchange="setBrightness(this.value)">
-        </div>
-        <div class="card">
-          <div class="card-title">Volume media</div>
-          <div class="control-label">Volume <span><span id="volume-val">5</span>/15</span></div>
-          <input type="range" class="slider" id="volume-slider" min="0" max="15" value="5"
-            oninput="document.getElementById('volume-val').textContent=this.value"
-            onchange="setVolume(3,this.value)">
-        </div>
-      </div>
-
-      <div class="dash-grid">
-        <div class="card">
-          <div class="card-title">Install APK</div>
-          <div class="drop-zone" id="apk-drop-zone" onclick="document.getElementById('apk-file-input').click()">
-            <i data-lucide="upload"></i>
-            <p>Tarik file <strong>.apk</strong> ke sini<br>atau klik untuk memilih</p>
-          </div>
-          <input type="file" id="apk-file-input" accept=".apk" style="display:none" onchange="installApk(this.files[0])">
-        </div>
-
-        <div class="card">
-          <div class="card-title">Reboot</div>
-          <div class="stack" style="gap:8px">
-            <button class="btn btn-full" onclick="rebootDevice('normal')"><i data-lucide="refresh-cw"></i> Reboot normal</button>
-            <button class="btn btn-full btn-warn" onclick="rebootDevice('recovery')"><i data-lucide="shield"></i> Recovery</button>
-            <button class="btn btn-full btn-danger" onclick="rebootDevice('bootloader')"><i data-lucide="cpu"></i> Fastboot</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card mb-16">
-        <div class="card-title">Tombol dan media</div>
-        <div class="qa-grid keys">
-          <button class="qa-btn" onclick="sendKey('KEYCODE_HOME')"><i data-lucide="home"></i> Home</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_BACK')"><i data-lucide="arrow-left"></i> Back</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_MENU')"><i data-lucide="menu"></i> Menu</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_APP_SWITCH')"><i data-lucide="layers"></i> Recents</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_MEDIA_PLAY_PAUSE')"><i data-lucide="play"></i> Play/Pause</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_MEDIA_NEXT')"><i data-lucide="skip-forward"></i> Next</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_MEDIA_PREVIOUS')"><i data-lucide="skip-back"></i> Prev</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_VOLUME_UP')"><i data-lucide="volume-2"></i> Vol+</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_VOLUME_DOWN')"><i data-lucide="volume-1"></i> Vol−</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_VOLUME_MUTE')"><i data-lucide="volume-x"></i> Mute</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_POWER')"><i data-lucide="power"></i> Power</button>
-          <button class="qa-btn" onclick="sendKey('KEYCODE_WAKEUP')"><i data-lucide="sun"></i> Wake</button>
-          <button class="qa-btn" onclick="toggleFlashlight()"><i data-lucide="flashlight"></i> Senter</button>
-          <button class="qa-btn" onclick="toggleHotspot()"><i data-lucide="wifi"></i> Hotspot</button>
-          <button class="qa-btn" onclick="forceRotate()"><i data-lucide="rotate-cw"></i> Putar paksa</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Sistem</div>
-        <div class="qa-grid">
-          <button class="qa-btn" onclick="quickAction('min-brightness')"><i data-lucide="moon"></i> Redup</button>
-          <button class="qa-btn" onclick="quickAction('max-brightness')"><i data-lucide="sun-medium"></i> Paling terang</button>
-          <button class="qa-btn warning" onclick="quickAction('clean-ram')"><i data-lucide="cpu"></i> Bersihkan RAM</button>
-          <button class="qa-btn" onclick="quickAction('restart-ui')"><i data-lucide="rotate-ccw"></i> Restart UI</button>
-          <button class="qa-btn" onclick="quickAction('dev-options')"><i data-lucide="code-2"></i> Developer options</button>
-          <button class="qa-btn" onclick="quickAction('mirror')"><i data-lucide="monitor-smartphone"></i> Mulai mirror</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Fix Center ── -->
-    <section class="section" id="section-fixcenter">
-      <div class="section-title">Fix center</div>
-      <div class="section-sub">Perbaikan sekali klik dan toggle fitur Android lewat ADB</div>
-
-      <div class="fix-section">
-        <div class="fix-category-label"><span class="tape">Favorit (Sony)</span></div>
-        <div class="fix-grid">
-          <div class="fix-card" onclick="applyFix('safe-mode','Disable Safe Mode')">
-            <div class="fix-badge">Favorit</div>
-            <div class="fix-icon"><i data-lucide="shield-off"></i></div>
-            <div class="fix-title">Matikan safe mode</div>
-            <div class="fix-desc">Cegah masuk safe mode walau tombol volume tertekan saat boot</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('lid-sensor','Fix Blank Screen')">
-            <div class="fix-badge">Favorit</div>
-            <div class="fix-icon"><i data-lucide="eye"></i></div>
-            <div class="fix-title">Perbaiki layar blank</div>
-            <div class="fix-desc">Nonaktifkan sensor lid atau magnet yang mematikan layar</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('screen-always-on','Screen Always On')">
-            <div class="fix-icon"><i data-lucide="monitor"></i></div>
-            <div class="fix-title">Layar selalu menyala</div>
-            <div class="fix-desc">Set screen timeout ke maksimum</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('dismiss-keyguard','Dismiss Keyguard')">
-            <div class="fix-icon"><i data-lucide="unlock"></i></div>
-            <div class="fix-title">Lewati keyguard</div>
-            <div class="fix-desc">Buka lock screen tanpa PIN atau swipe</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="fix-section">
-        <div class="fix-category-label"><span class="tape">Layar dan tampilan</span></div>
-        <div class="fix-grid">
-          <div class="fix-card toggle-card" id="fix-auto-rotate" onclick="toggleFix('auto-rotate')">
-            <div class="fix-icon"><i data-lucide="rotate-cw"></i></div>
-            <div class="fix-title">Auto-rotate</div>
-            <div class="fix-desc">Putar layar otomatis mengikuti posisi HP</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-dark-mode" onclick="toggleFix('dark-mode')">
-            <div class="fix-icon"><i data-lucide="moon"></i></div>
-            <div class="fix-title">Dark mode</div>
-            <div class="fix-desc">Tema gelap sistem (night mode)</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-auto-brightness" onclick="toggleFix('auto-brightness')">
-            <div class="fix-icon"><i data-lucide="sun-medium"></i></div>
-            <div class="fix-title">Auto brightness</div>
-            <div class="fix-desc">Kecerahan otomatis dari sensor cahaya</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-immersive" onclick="toggleFix('immersive')">
-            <div class="fix-icon"><i data-lucide="maximize"></i></div>
-            <div class="fix-title">Immersive mode</div>
-            <div class="fix-desc">Sembunyikan status bar dan navigasi</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="fix-section">
-        <div class="fix-category-label"><span class="tape">Ukuran font</span></div>
-        <div class="fix-grid">
-          <div class="fix-card" onclick="applyFix('font-small','Font Kecil')">
-            <div class="fix-icon glyph" style="font-size:12px">Aa</div>
-            <div class="fix-title">Kecil (0.85x)</div>
-            <div class="fix-desc">Perkecil teks sistem</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('font-normal','Font Normal')">
-            <div class="fix-icon glyph" style="font-size:15px">Aa</div>
-            <div class="fix-title">Normal (1.0x)</div>
-            <div class="fix-desc">Kembalikan ukuran teks default</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('font-large','Font Besar')">
-            <div class="fix-icon glyph" style="font-size:18px">Aa</div>
-            <div class="fix-title">Besar (1.15x)</div>
-            <div class="fix-desc">Perbesar teks sistem</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('font-huge','Font Sangat Besar')">
-            <div class="fix-icon glyph" style="font-size:20px">Aa</div>
-            <div class="fix-title">Sangat besar (1.3x)</div>
-            <div class="fix-desc">Teks sistem paling besar</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="fix-section">
-        <div class="fix-category-label"><span class="tape">Sensor dan input</span></div>
-        <div class="fix-grid">
-          <div class="fix-card toggle-card" id="fix-show-touches" onclick="toggleFix('show-touches')">
-            <div class="fix-icon"><i data-lucide="pointer"></i></div>
-            <div class="fix-title">Tampilkan sentuhan</div>
-            <div class="fix-desc">Titik visual di tempat layar disentuh</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-haptic" onclick="toggleFix('haptic')">
-            <div class="fix-icon"><i data-lucide="vibrate"></i></div>
-            <div class="fix-title">Getaran haptic</div>
-            <div class="fix-desc">Getaran saat mengetik atau menekan</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-location" onclick="toggleFix('location')">
-            <div class="fix-icon"><i data-lucide="map-pin"></i></div>
-            <div class="fix-title">GPS / lokasi</div>
-            <div class="fix-desc">Layanan lokasi GPS</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-pointer-location" onclick="toggleFix('pointer-location')">
-            <div class="fix-icon"><i data-lucide="crosshair"></i></div>
-            <div class="fix-title">Lokasi pointer</div>
-            <div class="fix-desc">Garis bantu dan koordinat X/Y sentuhan di atas layar</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="fix-section">
-        <div class="fix-category-label"><span class="tape">Performa dan developer</span></div>
-        <div class="fix-grid">
-          <div class="fix-card toggle-card" id="fix-battery-saver" onclick="toggleFix('battery-saver')">
-            <div class="fix-icon"><i data-lucide="battery-low"></i></div>
-            <div class="fix-title">Penghemat daya</div>
-            <div class="fix-desc">Batasi aktivitas background untuk hemat baterai</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card" onclick="applyFix('animation-off','Animasi Mati')">
-            <div class="fix-icon"><i data-lucide="fast-forward"></i></div>
-            <div class="fix-title">Animasi mati</div>
-            <div class="fix-desc">Matikan animasi transisi, HP terasa instan</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('animation-fast','Animasi 0.5x')">
-            <div class="fix-icon"><i data-lucide="gauge"></i></div>
-            <div class="fix-title">Animasi 0.5x</div>
-            <div class="fix-desc">Animasi sistem dua kali lebih cepat</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('animation-on','Animasi 1x')">
-            <div class="fix-icon"><i data-lucide="play"></i></div>
-            <div class="fix-title">Animasi normal (1x)</div>
-            <div class="fix-desc">Kembalikan kecepatan animasi bawaan</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('kill-bg-apps','Tutup Background Apps')">
-            <div class="fix-icon"><i data-lucide="square-x"></i></div>
-            <div class="fix-title">Tutup aplikasi background</div>
-            <div class="fix-desc">Bebaskan RAM dengan menutup aplikasi latar belakang</div>
-          </div>
-          <div class="fix-card" onclick="applyFix('force-gc','Force GC RAM')">
-            <div class="fix-icon"><i data-lucide="trash-2"></i></div>
-            <div class="fix-title">Force GC</div>
-            <div class="fix-desc">Paksa sistem membebaskan memori yang tidak terpakai</div>
-          </div>
-          <div class="fix-card fix-danger" onclick="if(confirm('Ini akan menonaktifkan USB Debugging. Koneksi PC ke HP langsung putus. Lanjutkan?')) applyFix('usb-debug-off','Matikan USB Debugging')">
-            <div class="fix-icon"><i data-lucide="usb"></i></div>
-            <div class="fix-title">Matikan USB debugging</div>
-            <div class="fix-desc">Koneksi USB debug putus, perlu diaktifkan lagi di HP</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="fix-section">
-        <div class="fix-category-label"><span class="tape">Koneksi</span></div>
-        <div class="fix-grid">
-          <div class="fix-card toggle-card" id="fix-wifi" onclick="toggleFix('wifi')">
-            <div class="fix-icon"><i data-lucide="wifi"></i></div>
-            <div class="fix-title">WiFi</div>
-            <div class="fix-desc">Koneksi jaringan WiFi</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-bluetooth" onclick="toggleFix('bluetooth')">
-            <div class="fix-icon"><i data-lucide="bluetooth"></i></div>
-            <div class="fix-title">Bluetooth</div>
-            <div class="fix-desc">Audio dan transfer Bluetooth</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-mobile-data" onclick="toggleFix('mobile-data')">
-            <div class="fix-icon"><i data-lucide="signal"></i></div>
-            <div class="fix-title">Data seluler</div>
-            <div class="fix-desc">Internet dari kartu SIM</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-nfc" onclick="toggleFix('nfc')">
-            <div class="fix-icon"><i data-lucide="nfc"></i></div>
-            <div class="fix-title">NFC</div>
-            <div class="fix-desc">Transfer jarak dekat dan e-money</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card" id="fix-hotspot" onclick="toggleFix('hotspot')">
-            <div class="fix-icon"><i data-lucide="router"></i></div>
-            <div class="fix-title">Hotspot / tethering</div>
-            <div class="fix-desc">Bagikan internet HP ke PC lewat WiFi hotspot</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-          <div class="fix-card toggle-card fix-danger" id="fix-airplane" onclick="toggleFix('airplane')">
-            <div class="fix-icon"><i data-lucide="plane"></i></div>
-            <div class="fix-title">Mode pesawat</div>
-            <div class="fix-desc">Matikan semua radio nirkabel HP</div>
-            <div class="toggle-switch"><div class="toggle-knob"></div></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card note">
-        <i data-lucide="info"></i>
-        <div>
-          <div class="subhead">Catatan</div>
-          <ul>
-            <li><strong>Fingerprint dan gyroscope</strong> tidak bisa di-toggle lewat ADB tanpa root. Ini batasan Android.</li>
-            <li><strong>Auto-rotate</strong> mengubah fitur rotasi, bukan menyalakan atau mematikan sensornya.</li>
-            <li>Semua perubahan di Fix center tetap ada setelah reboot, kecuali Immersive mode.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── App Manager ── -->
-    <section class="section" id="section-apps">
-      <div class="section-title">App manager</div>
-      <div class="section-sub">Aplikasi yang terinstall di perangkat</div>
-
-      <div class="toolbar">
-        <button class="filter-btn active" onclick="loadApps('user',this)">User apps</button>
-        <button class="filter-btn" onclick="loadApps('system',this)">System apps</button>
-        <button class="filter-btn" onclick="loadApps('all',this)">Semua</button>
-        <input type="text" class="app-search" id="app-search" placeholder="Cari package" oninput="filterApps(this.value)">
-        <button class="btn btn-icon" onclick="refreshApps()" title="Muat ulang"><i data-lucide="refresh-cw"></i></button>
-      </div>
-
-      <div id="app-count" class="count-line"></div>
-      <div class="app-list" id="app-list">
-        <div class="empty-state">Pilih filter di atas untuk memuat daftar aplikasi</div>
-      </div>
-    </section>
-
-    <!-- ── File Manager ── -->
-    <section class="section" id="section-files">
-      <div class="section-title">File manager</div>
-      <div class="section-sub">Jelajahi dan kelola file di perangkat</div>
-
-      <div class="toolbar">
-        <button class="btn btn-icon" id="btn-fm-back" onclick="navigateBack()" title="Kembali"><i data-lucide="arrow-left"></i></button>
-        <div id="fm-breadcrumb" class="breadcrumb">/sdcard</div>
-        <button class="btn btn-icon" onclick="refreshFiles()" title="Muat ulang"><i data-lucide="refresh-cw"></i></button>
-      </div>
-
-      <div id="file-list" class="app-list">
-        <div class="empty-state">
-          <div class="loading"></div>
-          <p>Memuat file…</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Logcat ── -->
-    <section class="section" id="section-logcat">
-      <div class="section-title">Logcat</div>
-      <div class="section-sub">Log sistem Android, live</div>
-
-      <div class="toolbar">
-        <select class="input-field" id="logcat-level" style="width:auto">
-          <option value="*:V">Verbose (semua)</option>
-          <option value="*:D">Debug</option>
-          <option value="*:I" selected>Info</option>
-          <option value="*:W">Warning</option>
-          <option value="*:E">Error saja</option>
-        </select>
-        <input type="text" class="input-field mono" id="logcat-filter-tag" placeholder="Filter tag, misal ActivityManager" style="flex:1;min-width:180px;width:auto">
-        <button class="btn" id="btn-logcat-toggle" onclick="toggleLogcat()"><i data-lucide="play"></i> Start</button>
-        <button class="btn btn-danger" onclick="clearLogcat()"><i data-lucide="trash-2"></i> Clear</button>
-        <button class="btn btn-icon" onclick="downloadLog()" title="Unduh log"><i data-lucide="download"></i></button>
-      </div>
-
-      <div class="terminal-wrapper tall">
-        <div class="terminal-topbar">
-          <div class="terminal-title">logcat</div>
-          <div id="logcat-status" class="logcat-status">● Stopped</div>
-        </div>
-        <div class="terminal-output small" id="logcat-output">
-          <div class="term-line info">Klik Start untuk mulai membaca logcat</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Wireless ADB ── -->
-    <section class="section" id="section-wireless">
-      <div class="section-title">Wireless ADB</div>
-      <div class="section-sub">Hubungkan perangkat tanpa kabel USB</div>
-
-      <div class="wireless-grid">
-        <div class="stack">
-          <div class="card">
-            <div class="card-title">1. Aktifkan wireless (lewat USB dulu)</div>
-            <p class="hint" style="margin-bottom:16px">Pastikan HP terhubung lewat USB, lalu aktifkan ADB wireless di port 5555.</p>
-            <button class="btn btn-full" onclick="enableWireless()"><i data-lucide="wifi"></i> Aktifkan wireless ADB</button>
-            <div id="wireless-ip-result" class="mt-12" style="display:none">
-              <div class="result-box">
-                IP <strong id="wireless-ip-text">—</strong>, port <strong>5555</strong>
+            <div class="telemetry-row" onclick="loadDashboard()">
+              <div class="telemetry-icon"><i data-lucide="battery-charging"></i></div>
+              <div class="telemetry-info">
+                <strong id="dash-battery-label">Battery &amp; Thermal</strong>
+                <div class="telemetry-tags">
+                  <span class="mini-tag battery-value" id="dash-battery">—</span>
+                  <span class="mini-tag" id="dash-cpu-temp">CPU —</span>
+                </div>
               </div>
-              <p class="hint mt">Cabut USB, lalu isi form Connect di bawah</p>
+              <div class="telemetry-action"><i data-lucide="zap"></i></div>
+            </div>
+
+            <div class="telemetry-row" onclick="navigateToSection('ram')">
+              <div class="telemetry-icon"><i data-lucide="cpu"></i></div>
+              <div class="telemetry-info">
+                <strong>RAM &amp; Storage</strong>
+                <div class="telemetry-tags">
+                  <span class="mini-tag">RAM <span id="dash-ram">—</span></span>
+                  <span class="mini-tag">Disk <span id="dash-storage">—</span></span>
+                </div>
+              </div>
+              <div class="telemetry-action"><i data-lucide="arrow-up-right"></i></div>
+            </div>
+
+            <!-- Highlighted Crisp Off-White Active Module Row (Image 1 Signature!) -->
+            <div class="telemetry-row is-highlighted" onclick="navigateToSection('pcstream')">
+              <div class="telemetry-icon"><i data-lucide="cast"></i></div>
+              <div class="telemetry-info">
+                <strong>GPU PC → HP Stream</strong>
+                <div class="telemetry-tags">
+                  <span class="mini-tag">H.264 AMF</span>
+                  <span class="mini-tag">60 FPS</span>
+                </div>
+              </div>
+              <div class="telemetry-action"><i data-lucide="arrow-up-right"></i></div>
+            </div>
+
+            <div class="telemetry-row" onclick="navigateToSection('wireless')">
+              <div class="telemetry-icon"><i data-lucide="wifi"></i></div>
+              <div class="telemetry-info">
+                <strong>Wireless ADB</strong>
+                <div class="telemetry-tags">
+                  <span class="mini-tag" id="dash-wifi-ssid">Wi-Fi —</span>
+                  <span class="mini-tag" id="dash-wifi-speed">Port 5555</span>
+                </div>
+              </div>
+              <div class="telemetry-action"><i data-lucide="arrow-up-right"></i></div>
+            </div>
+
+            <button class="btn-crimson" style="width:100%;margin-top:auto;border-radius:13px;padding:10px 14px" onclick="scanAndRefreshDevices()">
+              <i data-lucide="radar"></i> Scan &amp; Connect ADB
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 2: Three Asymmetric Bento Tiles (Exact Reference Image 1 Bottom Row!) -->
+        <div class="bento-row-bottom">
+          <!-- Bottom-Left: Memory & Storage Meter Tile -->
+          <div class="bento-meter-tile">
+            <div class="bento-tile-head">
+              <div>
+                <div class="bento-tile-title">Memory &amp; Storage</div>
+                <div class="bento-tile-sub">Real-time Android allocation</div>
+              </div>
+              <button class="app-action-btn" onclick="navigateToSection('ram')">RAM Cleaner</button>
+            </div>
+
+            <div class="bento-meter-group">
+              <div>
+                <div class="bento-meter-row-labels">
+                  <span id="ram-used-label">— MB used</span>
+                  <span id="ram-total-label">— MB total</span>
+                </div>
+                <div class="progress-bar"><div class="progress-fill" id="ram-bar" style="width:0%"></div></div>
+              </div>
+              <div>
+                <div class="bento-meter-row-labels">
+                  <span id="storage-used-label">— used</span>
+                  <span id="storage-total-label">— total</span>
+                </div>
+                <div class="progress-bar"><div class="progress-fill" id="storage-bar" style="width:0%"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom-Middle: System Specs + Recessed Control Sub-Card -->
+          <div class="bento-system-tile">
+            <div class="bento-tile-head">
+              <span class="bento-pill-tag" style="padding:4px 10px;font-size:11px">System &amp; Display</span>
+              <span style="font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace" id="dash-display-res">—</span>
+            </div>
+
+            <div class="bento-spec-list">
+              <div class="bento-spec-row"><span>Kernel</span><span id="dash-kernel">—</span></div>
+              <div class="bento-spec-row"><span>Wi-Fi Signal</span><span id="dash-wifi-signal">—</span></div>
+              <div class="bento-spec-row"><span>Brightness</span><span><span id="dash-brightness">—</span> · <span id="dash-orientation">—</span></span></div>
+            </div>
+
+            <div class="bento-recessed-footer">
+              <div style="display:flex;align-items:center;justify-content:space-between">
+                <div>
+                  <div style="font-size:12px;font-weight:600;color:var(--text)">Fix Center</div>
+                  <div style="font-size:10.5px;color:var(--text-muted)">40+ Sony &amp; Android toggles</div>
+                </div>
+                <div class="toggle-switch on" onclick="this.classList.toggle('on');quickAction('wakeup')" title="Wake / Keep Active">
+                  <div class="toggle-knob"></div>
+                </div>
+              </div>
+              <button class="btn-crimson" style="width:100%;border-radius:10px;padding:9px 12px;font-size:12px" onclick="navigateToSection('fixcenter')">
+                Open Fix Center
+              </button>
+            </div>
+          </div>
+
+          <!-- Bottom-Right: Tactile Transport / Remote Control Deck (Image 1 Signature!) -->
+          <div class="bento-deck-tile">
+            <div class="bento-tile-head">
+              <div>
+                <div class="bento-tile-title">Remote Control Deck</div>
+                <div class="bento-tile-sub">Media <span id="dash-vol-music">—</span> · Ring <span id="dash-vol-ring">—</span> · Alarm <span id="dash-vol-alarm">—</span></div>
+              </div>
+              <div class="toggle-switch" onclick="this.classList.toggle('on');quickAction('mute')" title="Mute Toggle">
+                <div class="toggle-knob"></div>
+              </div>
+            </div>
+
+            <div class="bento-deck-controls">
+              <button class="deck-btn" onclick="quickAction('back')" title="Back"><i data-lucide="arrow-left"></i></button>
+              <button class="deck-btn" onclick="quickAction('min-brightness')" title="Dim Screen"><i data-lucide="moon"></i></button>
+              <button class="deck-btn-primary" onclick="quickAction('home')" title="Home"><i data-lucide="home"></i></button>
+              <button class="deck-btn" onclick="quickAction('max-brightness')" title="Max Brightness"><i data-lucide="sun"></i></button>
+              <button class="deck-btn" onclick="quickAction('recent')" title="Recents"><i data-lucide="layers"></i></button>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace">ADB</span>
+              <div class="progress-bar" style="height:4px"><div class="progress-fill" style="width:72%"></div></div>
+              <span style="font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace">LIVE</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Quick Text Input + Extra Hardware Actions Bento Bar -->
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-title"><i data-lucide="send"></i> Quick Text Input ke HP</div>
+            <div style="display:flex;gap:8px">
+              <input type="text" class="input-field" id="quick-text-input" placeholder="Ketik teks untuk langsung dikirim ke layar HP..." onkeydown="if(event.key==='Enter')sendText()">
+              <button class="btn-crimson" style="padding:9px 18px;border-radius:10px" onclick="sendText()">Kirim</button>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-title">2. Connect ke device</div>
-            <div class="input-group">
-              <label class="input-label" for="connect-ip">IP address</label>
-              <input type="text" class="input-field mono" id="connect-ip" placeholder="192.168.1.x">
+            <div class="card-title"><i data-lucide="grid"></i> Shortcuts</div>
+            <div class="qa-strip" style="margin-bottom:0">
+              <button class="qa-pill" onclick="quickAction('camera-app')"><i data-lucide="camera"></i> Camera</button>
+              <button class="qa-pill" onclick="quickAction('browser')"><i data-lucide="globe"></i> Browser</button>
+              <button class="qa-pill" onclick="quickAction('settings-app')"><i data-lucide="sliders"></i> Settings HP</button>
+              <button class="qa-pill" onclick="quickAction('airplane')"><i data-lucide="plane"></i> Airplane</button>
+              <button class="qa-pill" onclick="quickAction('copy-notification')"><i data-lucide="clipboard"></i> Copy Notif</button>
+              <button class="qa-pill" onclick="quickAction('clear-cache')"><i data-lucide="trash-2"></i> Clear Cache</button>
+              <button class="qa-pill" onclick="quickAction('restart-ui')"><i data-lucide="rotate-cw"></i> Restart UI</button>
             </div>
-            <div class="input-group">
-              <label class="input-label" for="connect-port">Port</label>
-              <input type="text" class="input-field mono" id="connect-port" placeholder="5555" value="5555">
+          </div>
+
+          <div class="card" id="saved-files-card" style="display:none">
+            <div class="card-title" style="justify-content:space-between">
+              <span style="display:inline-flex;align-items:center;gap:8px"><i data-lucide="files"></i> Saved Desktop Files</span>
+              <button class="app-action-btn" onclick="loadSavedFiles()"><i data-lucide="refresh-cw"></i></button>
             </div>
-            <div class="input-row">
-              <button class="btn btn-full btn-primary" onclick="connectWireless()"><i data-lucide="plug"></i> Connect</button>
-              <button class="btn btn-icon btn-danger" onclick="disconnectWireless()" title="Disconnect"><i data-lucide="unplug"></i></button>
+            <div id="saved-files-list" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           02 — SCREEN MIRROR
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-launcher">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Screen Mirror</div>
+            <div class="section-sub">Mirror layar HP Android ke PC ultra-low-latency menggunakan scrcpy 3.3.4</div>
+          </div>
+        </div>
+
+        <div class="launcher-grid">
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card">
+              <div class="card-title"><i data-lucide="sliders"></i> Video &amp; Display Parameters</div>
+              <div class="control-group">
+                <div class="control-label">Resolusi Maksimal <span id="res-val">720</span>p</div>
+                <input type="range" class="slider" id="slider-res" min="480" max="1080" step="120" value="720" oninput="document.getElementById('res-val').textContent=this.value;updateCmdPreview()">
+              </div>
+              <div class="control-group">
+                <div class="control-label">Bitrate Video <span id="br-val">8</span> Mbps</div>
+                <input type="range" class="slider" id="slider-br" min="2" max="20" step="1" value="8" oninput="document.getElementById('br-val').textContent=this.value;updateCmdPreview()">
+              </div>
+              <div class="control-group">
+                <div class="control-label">Max FPS <span id="fps-val">60</span></div>
+                <input type="range" class="slider" id="slider-fps" min="15" max="120" step="15" value="60" oninput="document.getElementById('fps-val').textContent=this.value;updateCmdPreview()">
+              </div>
+              <div class="control-group" style="margin-bottom:0">
+                <div class="control-label">Rotasi Layar</div>
+                <div class="toggle-group" id="rotation-group">
+                  <button class="toggle-btn active" data-val="0">0° Portrait</button>
+                  <button class="toggle-btn" data-val="1">90°</button>
+                  <button class="toggle-btn" data-val="2">180°</button>
+                  <button class="toggle-btn" data-val="3">270°</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><i data-lucide="volume-2"></i> Audio Output</div>
+              <div class="toggle-group" id="audio-mode-group" style="margin-bottom:14px">
+                <button class="toggle-btn active" data-audio="pc" onclick="setAudioMode('pc', this)">PC Saja</button>
+                <button class="toggle-btn" data-audio="phone" onclick="setAudioMode('phone', this)">HP Saja</button>
+                <button class="toggle-btn" data-audio="both" onclick="setAudioMode('both', this)" title="Android 13+: audio keluar di PC dan HP bersamaan">Dua-duanya</button>
+              </div>
+              <div class="card-title" style="margin-top:4px"><i data-lucide="toggle-right"></i> Opsi Scrcpy</div>
+              <div class="toggle-group" id="options-group">
+                <button class="toggle-btn active" data-opt="stayAwake">Stay Awake</button>
+                <button class="toggle-btn" data-opt="fullscreen">Fullscreen</button>
+                <button class="toggle-btn" data-opt="alwaysOnTop">Always on Top</button>
+                <button class="toggle-btn" data-opt="borderless">Borderless</button>
+                <button class="toggle-btn" data-opt="noControl">View Only</button>
+                <button class="toggle-btn" data-opt="record">Record</button>
+                <button class="toggle-btn" data-opt="uhid" title="Tampilkan kursor mouse asli langsung di layar HP fisik">UHID Mouse+Kbd</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><i data-lucide="zap"></i> Quick Mirror Presets</div>
+              <div class="preset-row">
+                <button class="preset-card" onclick="applyMirrorPreset(1080,16,120,this)">
+                  <span class="mini-tag" style="color:#fda4af">120 FPS</span>
+                  <strong>Pro Gaming</strong>
+                  <span>1080p · 16 Mbps<br>Ultra Low Latency</span>
+                </button>
+                <button class="preset-card active" onclick="applyMirrorPreset(720,8,60,this)">
+                  <span class="mini-tag" style="color:var(--cyan)">60 FPS</span>
+                  <strong>Balanced HD</strong>
+                  <span>720p · 8 Mbps<br>Daily Control</span>
+                </button>
+                <button class="preset-card" onclick="applyMirrorPreset(480,4,30,this)">
+                  <span class="mini-tag" style="color:var(--green)">30 FPS</span>
+                  <strong>Wi-Fi Saver</strong>
+                  <span>480p · 4 Mbps<br>Wireless Stable</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="launch-panel">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px">
+                <i data-lucide="monitor-smartphone" style="width:16px;height:16px;color:var(--cyan)"></i> Scrcpy Live Stage
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim)">
+                <div class="device-dot" id="scrcpy-status-dot"></div>
+                <span id="scrcpy-status-text">Tidak berjalan</span>
+              </div>
+            </div>
+
+            <div class="stage-preview-box">
+              <div class="module-prism" style="margin:0"><i data-lucide="play"></i></div>
+              <strong style="font-size:14px">Hardware H.264 Stream Viewport</strong>
+              <span style="font-size:11.5px;color:var(--text-dim)">Klik Launch untuk membuka jendela scrcpy real-time</span>
+            </div>
+
+            <div class="cmd-box">
+              <div style="font-size:10px;color:var(--text-muted);margin-bottom:6px;font-weight:700;letter-spacing:0.8px">COMMAND PREVIEW</div>
+              <code id="scrcpy-cmd-preview">scrcpy --max-size 720 ...</code>
+            </div>
+
+            <button class="btn-launch" id="btn-launch" onclick="launchScrcpy()">
+              <i data-lucide="play"></i> LAUNCH SCRCPY MIRROR
+            </button>
+            <button class="btn-stop" id="btn-stop" onclick="stopScrcpy()">
+              <i data-lucide="square"></i> STOP SCRCPY
+            </button>
+
+            <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:10.5px;font-weight:700;color:var(--text-muted);letter-spacing:0.7px;text-transform:uppercase">Mode Layar Rusak &amp; Aplikasi Bank</div>
+              <div style="display:grid;grid-template-columns:1fr auto;gap:8px">
+                <button class="btn-glass" style="font-size:12px;padding:10px 14px;white-space:nowrap" onclick="launchControlOnly('aoa')" title="Butuh kabel USB — munculkan panah mouse fisik asli di layar Android sambil tetap mirror">
+                  <i data-lucide="usb"></i> Mirror + Mouse USB (AOA)
+                </button>
+                <button class="btn-glass" style="font-size:12px;padding:10px 14px;white-space:nowrap" id="btn-pointer-loc" onclick="togglePhoneCrosshair()" title="Bisa lewat Wi-Fi — tampilkan garis crosshair posisi sentuh di layar HP">
+                  <i data-lucide="crosshair"></i> Crosshair
+                </button>
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);line-height:1.5">
+                Pakai <strong>Mouse USB (AOA)</strong> dengan kabel untuk panah kursor asli di layar HP, atau <strong>Crosshair</strong> lewat Wi-Fi (klik kiri di jendela scrcpy, <strong>Alt</strong> untuk lepas).
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           02B — PC → HP STREAM STUDIO (100% UNIFIED · GPU H.264 + WEBCODECS)
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-pcstream">
+        <div class="section-header">
+          <div>
+            <div class="section-title">PC → HP Stream Studio (GPU H.264)</div>
+            <div class="section-sub">100% menyatu di ScrcpyHub — DXGI GPU Capture + AMD AMF / NVENC / QSV H.264 + WebCodecs 60 FPS tanpa install aplikasi terpisah</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="glass-badge" id="pcs-engine-pill"><span class="device-dot" style="width:7px;height:7px"></span> Mendeteksi GPU...</span>
+            <button class="btn-glass" style="padding:9px 14px;font-size:12px" onclick="initPcStreamTab()">
+              <i data-lucide="refresh-cw"></i> Refresh GPU
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Telemetry Strip -->
+        <div class="vp-stat-grid" style="margin-bottom:16px">
+          <div class="ram-stat-card">
+            <div class="ram-stat-label">GPU DETECTED</div>
+            <div class="ram-stat-val" id="pcs-gpu-name" style="font-size:14px">Mendeteksi...</div>
+          </div>
+          <div class="ram-stat-card">
+            <div class="ram-stat-label">ACTIVE ENCODER</div>
+            <div class="ram-stat-val" id="pcs-stat-encoder" style="font-size:14px;color:var(--cyan)">—</div>
+          </div>
+          <div class="ram-stat-card">
+            <div class="ram-stat-label">CAPTURE ENGINE</div>
+            <div class="ram-stat-val" id="pcs-stat-capture" style="font-size:14px">—</div>
+          </div>
+          <div class="ram-stat-card">
+            <div class="ram-stat-label">LIVE FPS · BITRATE</div>
+            <div class="ram-stat-val" style="font-size:14px;color:#86efac"><span id="pcs-stat-fps">—</span> · <span id="pcs-stat-bitrate">—</span></div>
+          </div>
+        </div>
+
+        <div class="launcher-grid" style="margin-bottom:18px">
+          <!-- Left: GPU Stream Configuration -->
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card">
+              <div class="card-title"><i data-lucide="cpu"></i> Konfigurasi GPU Hardware Stream</div>
+
+              <div class="dash-grid" style="margin-bottom:14px">
+                <div class="control-group" style="margin-bottom:0">
+                  <div class="control-label">Monitor Sumber (Windows)</div>
+                  <select class="input-field" id="pcs-monitor">
+                    <option value="0">Primary Display (Mendeteksi...)</option>
+                  </select>
+                </div>
+                <div class="control-group" style="margin-bottom:0">
+                  <div class="control-label">Capture Method</div>
+                  <select class="input-field" id="pcs-capture">
+                    <option value="ddagrab" selected>DXGI Desktop Duplication (GPU · 60 FPS)</option>
+                    <option value="gdigrab">GDI Grab</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">Hardware H.264 Encoder</div>
+                <select class="input-field" id="pcs-encoder">
+                  <option value="auto">Auto-Detect GPU Terbaik...</option>
+                </select>
+              </div>
+
+              <div class="dash-grid" style="margin-bottom:14px">
+                <div class="control-group" style="margin-bottom:0">
+                  <div class="control-label">Resolusi Output</div>
+                  <select class="input-field" id="pcs-resolution">
+                    <option value="1280x720" selected>720p (Ultra Smooth · 60 FPS)</option>
+                    <option value="1600x900">900p HD+</option>
+                    <option value="1920x1080">1080p Full HD</option>
+                    <option value="native">Native PC</option>
+                  </select>
+                </div>
+                <div class="control-group" style="margin-bottom:0">
+                  <div class="control-label">Target Frame Rate</div>
+                  <select class="input-field" id="pcs-fps">
+                    <option value="60" selected>60 FPS (Smooth Gaming)</option>
+                    <option value="90">90 FPS</option>
+                    <option value="30">30 FPS (Hemat Wi-Fi)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">Bitrate Video GPU: <span id="pcs-br-val">12</span> Mbps</div>
+                <input type="range" class="slider" id="pcs-bitrate" min="4" max="35" step="1" value="12"
+                  oninput="document.getElementById('pcs-br-val').textContent=this.value">
+              </div>
+
+              <label class="qa-pill" style="cursor:pointer;width:fit-content">
+                <input type="checkbox" id="pcs-auto-open" checked> Otomatis aktifkan ADB Reverse &amp; buka WebCodecs 60 FPS di HP
+              </label>
+            </div>
+          </div>
+
+          <!-- Right: Live Stream Control & Client URL -->
+          <div class="launch-panel">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px">
+                <i data-lucide="cast" style="width:16px;height:16px;color:var(--accent-hi)"></i> GPU H.264 Stream Host
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim)">
+                <div class="device-dot" id="pcs-status-dot"></div>
+                <span id="pcs-status-text">Standby</span>
+              </div>
+            </div>
+
+            <div id="pcs-preview-wrap" style="display:none;border:1px solid var(--border-hi);border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;position:relative">
+              <canvas id="pcs-preview-canvas" style="width:100%;height:100%;object-fit:contain;display:none"></canvas>
+              <video id="pcs-preview-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:contain;display:none"></video>
+              <div id="pcs-preview-hud" style="position:absolute;bottom:10px;left:10px;background:rgba(12,4,16,0.85);padding:4px 10px;border-radius:999px;font-size:10.5px;font-family:monospace;font-weight:700;color:#86efac;border:1px solid rgba(34,197,94,0.4)">CONNECTING...</div>
+            </div>
+
+            <div class="cmd-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <span style="font-size:10px;font-weight:700;color:#86efac">MODE TERCEPAT VIA ADB REVERSE (WEBCODECS GPU)</span>
+                <button class="app-action-btn" onclick="copyPcStreamUrl('pcs-local-url')">Salin</button>
+              </div>
+              <code id="pcs-local-url">http://localhost:3007/client.html</code>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;margin-bottom:4px">
+                <span style="font-size:10px;font-weight:700;color:var(--cyan)">MODE WI-FI LAN (MSE HARDWARE H.264)</span>
+                <button class="app-action-btn" onclick="copyPcStreamUrl('pcs-lan-url')">Salin</button>
+              </div>
+              <code id="pcs-lan-url">http://localhost:3007/client.html</code>
+            </div>
+
+            <button class="btn-launch" id="btn-pcs-start" onclick="startPcStream()">
+              <i data-lucide="play"></i> START GPU 60 FPS STREAM
+            </button>
+            <button class="btn-stop" id="btn-pcs-stop" onclick="stopPcStream()">
+              <i data-lucide="square"></i> STOP STREAM
+            </button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn-glass" style="flex:1;font-size:12px" onclick="openPcStreamOnPhone()">
+                <i data-lucide="smartphone"></i> Buka Web di HP
+              </button>
+              <button class="btn-glass" style="flex:1;font-size:12px" id="btn-pcs-preview" onclick="pcsTogglePreview()">
+                Preview di PC
+              </button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn-crimson" style="flex:1;font-size:12px;padding:10px 14px" onclick="installMobileCompanionApk()">
+                <i data-lucide="download"></i> Install APK Mobile ke HP (ADB)
+              </button>
+              <a class="btn-glass" style="font-size:12px;text-decoration:none;padding:10px 14px" href="/download/scrcpyhub-mobile.apk" download>
+                <i data-lucide="package"></i> Unduh .APK
+              </a>
             </div>
           </div>
         </div>
 
+        <!-- Built-in PC App & Steam Game Library -->
         <div class="card">
-          <div class="card-title">Langkah-langkah</div>
-          <div class="steps">
-            <p class="step">Hubungkan HP ke PC dengan kabel USB</p>
-            <p class="step">Klik Aktifkan wireless ADB untuk membuka port 5555</p>
-            <p class="step">Catat IP address yang muncul, lalu cabut USB</p>
-            <p class="step">Masukkan IP ke form Connect dan klik Connect</p>
-            <p class="step">Pastikan HP dan PC ada di WiFi yang sama</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+            <div class="card-title" style="margin-bottom:0"><i data-lucide="gamepad-2"></i> PC App &amp; Steam Game Library (Built-In)</div>
+            <button class="btn-glass" style="padding:8px 14px;font-size:12px" onclick="pcsScanSteamGames()">
+              <i data-lucide="radar"></i> Auto-Scan Game Steam di PC
+            </button>
+          </div>
+
+          <div class="vp-apps-grid" id="pcs-apps-grid" style="margin-bottom:16px"></div>
+
+          <form onsubmit="pcsAddApp(event)" class="dash-grid" style="align-items:end">
+            <div class="control-group" style="margin-bottom:0">
+              <div class="control-label">Tambah Aplikasi / Game Custom</div>
+              <input type="text" class="input-field" id="pcs-new-app-name" placeholder="Nama (misal: Valorant / VS Code)" required>
+            </div>
+            <div class="control-group" style="margin-bottom:0">
+              <div class="control-label">Path .exe atau URL / Command</div>
+              <input type="text" class="input-field" id="pcs-new-app-cmd" placeholder="C:\Path\App.exe atau steam://rungameid/...">
+            </div>
+            <button type="submit" class="btn-crimson" style="height:42px"><i data-lucide="plus"></i> Tambah ke Library</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           03 — HP WEBCAM STUDIO (100% STANDALONE · TANPA OBS STUDIO)
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-webcam">
+        <div class="section-header">
+          <div>
+            <div class="section-title">HP Webcam Studio</div>
+            <div class="section-sub">Jadikan kamera HP Android sebagai kamera desktop Windows secara mandiri — tanpa perlu install OBS Studio</div>
           </div>
         </div>
+
+        <div class="dash-grid">
+          <div class="card" id="ffmpeg-status-card">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div>
+                <div class="card-title" style="margin-bottom:4px"><i data-lucide="film"></i> Status Video Engine (ffmpeg)</div>
+                <div style="font-size:12px;color:var(--text-muted)" id="ffmpeg-status-text">Mengecek...</div>
+              </div>
+              <div id="ffmpeg-status-dot" class="device-dot"></div>
+            </div>
+          </div>
+
+          <div class="card" id="vcam-standalone-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <div>
+                <div class="card-title" style="margin-bottom:4px"><i data-lucide="camera"></i> Standalone Virtual Camera (Tanpa OBS Studio)</div>
+                <div style="font-size:12px;color:var(--text-muted)" id="driver-status-msg">Cek status driver...</div>
+              </div>
+              <button class="btn success" onclick="installDriver()" id="btn-install-driver" style="font-size:11.5px;padding:8px 14px;white-space:nowrap">
+                <i data-lucide="download"></i> Install Driver
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="launcher-grid">
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card">
+              <div class="card-title"><i data-lucide="camera"></i> Virtual Camera &amp; Lens Setup</div>
+
+              <div class="control-group">
+                <div class="control-label">Mode Output Kamera</div>
+                <select class="input-field" id="vcam-method" onchange="updateVCamMethod()">
+                  <option value="obs-driver" selected>ScrcpyHub Standalone Virtual Camera (Tanpa OBS Studio)</option>
+                  <option value="preview-only">Web Preview Only (Hanya Tampil di Browser)</option>
+                </select>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:6px" id="vcam-method-hint">Terbentuk mandiri langsung sebagai perangkat kamera Windows (muncul di Zoom, Discord, Meet, Chrome, &amp; Windows Camera) tanpa perlu install OBS Studio.</div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">Camera ID</div>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <select class="input-field" id="wc-camera-id" onchange="updateWebcamPreview()" style="flex:1">
+                    <option value="0">Kamera Belakang Utama (ID 0)</option>
+                    <option value="1">Kamera Depan (ID 1)</option>
+                    <option value="2">Kamera Belakang 2 (ID 2)</option>
+                    <option value="3">Kamera Belakang 3 (ID 3)</option>
+                    <option value="4">Kamera Belakang 4 (ID 4)</option>
+                  </select>
+                  <button class="btn" onclick="if(typeof loadCameras==='function')loadCameras()" style="padding:10px 12px" title="Refresh camera list">
+                    <i data-lucide="refresh-cw"></i>
+                  </button>
+                </div>
+                <div id="wc-camera-loading-status" style="font-size:11px;color:var(--cyan);margin-top:6px;font-weight:500">Mendeteksi kamera HP...</div>
+              </div>
+
+              <div class="dash-grid" style="margin-bottom:16px">
+                <div class="control-group" style="margin-bottom:0">
+                  <div class="control-label">Resolusi Kamera</div>
+                  <select class="input-field" id="wc-resolution" onchange="updateWebcamPreview()">
+                    <option value="1920x1080">1080p (1920×1080)</option>
+                    <option value="1280x720" selected>720p (1280×720) - Rec</option>
+                    <option value="960x540">540p (960×540)</option>
+                    <option value="640x480">480p (640×480)</option>
+                  </select>
+                </div>
+                <div class="control-group" style="margin-bottom:0">
+                  <div class="control-label">Frame Rate</div>
+                  <select class="input-field" id="wc-fps" onchange="updateWebcamPreview()">
+                    <option value="60">60 FPS</option>
+                    <option value="30" selected>30 FPS (Smooth)</option>
+                    <option value="15">15 FPS (Stabil)</option>
+                    <option value="24">24 FPS (Sinematik)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">Rotasi Kamera</div>
+                <select class="input-field" id="wc-rotation">
+                  <option value="0">0° (Portrait)</option>
+                  <option value="1">90°</option>
+                  <option value="2">180°</option>
+                  <option value="3">270°</option>
+                </select>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">Zoom Level <span id="wc-zoom-val">1.0x</span></div>
+                <input type="range" class="slider" id="wc-zoom" min="10" max="40" value="10" step="1"
+                  oninput="document.getElementById('wc-zoom-val').textContent=(this.value/10).toFixed(1)+'x'">
+              </div>
+
+              <div class="control-group" style="display:flex;flex-wrap:wrap;gap:14px">
+                <label class="qa-pill" style="cursor:pointer">
+                  <input type="checkbox" id="wc-flip-horizontal"> Flip Horizontal
+                </label>
+                <label class="qa-pill" style="cursor:pointer">
+                  <input type="checkbox" id="wc-flip-vertical"> Flip Vertical
+                </label>
+                <label class="qa-pill" style="cursor:pointer">
+                  <input type="checkbox" id="wc-show-window"> Tampilkan Jendela Scrcpy
+                </label>
+              </div>
+
+              <div class="cmd-box" style="margin-bottom:10px;border-color:rgba(139,92,246,0.35)">
+                <div style="font-size:10px;font-weight:700;color:#c4b5fd;margin-bottom:4px">URL PREVIEW STREAM (MJPEG)</div>
+                <code id="wc-stream-url">http://localhost:3007/api/webcam/preview.mjpg</code>
+              </div>
+
+              <div class="cmd-box">
+                <div style="font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px">SCRCPY COMMAND</div>
+                <code id="wc-cmd-preview">scrcpy --video-source=camera ...</code>
+              </div>
+            </div>
+          </div>
+
+          <div class="launch-panel">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px">
+                <i data-lucide="video" style="width:16px;height:16px;color:#c084fc"></i> Live Webcam Preview
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim)">
+                <div class="device-dot" id="webcam-status-dot"></div>
+                <span id="webcam-status-text">Tidak aktif</span>
+              </div>
+            </div>
+
+            <div id="wc-preview-container" style="display:none;border:1px solid var(--border-hi);border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;position:relative">
+              <img id="wc-preview-img" src="" style="width:100%;height:100%;object-fit:contain" alt="Webcam Preview">
+              <div style="position:absolute;bottom:10px;left:10px;background:rgba(18,7,23,0.78);padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700;color:#fff;border:1px solid var(--border)">LIVE PREVIEW</div>
+            </div>
+
+            <!-- Windows DirectShow Cameras -->
+            <div class="cmd-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <span style="font-size:12px;font-weight:700;color:#fff;display:inline-flex;align-items:center;gap:6px"><i data-lucide="monitor" style="width:14px;height:14px;color:var(--cyan)"></i> Kamera Terdaftar di Windows</span>
+                <div style="display:flex;gap:6px">
+                  <button class="app-action-btn" onclick="uninstallDriver()" title="Uninstall Virtual Cam Driver"><i data-lucide="trash-2"></i></button>
+                  <button class="app-action-btn" onclick="loadSystemDrivers();checkDriverStatus()" title="Refresh list"><i data-lucide="refresh-cw"></i></button>
+                </div>
+              </div>
+              <div id="system-drivers-list" style="display:flex;flex-direction:column;gap:6px">
+                <div style="font-size:11px;color:var(--text-muted)">Mengecek kamera...</div>
+              </div>
+            </div>
+
+            <button class="btn-launch violet" id="btn-webcam-start" onclick="launchWebcam()">
+              <i data-lucide="camera"></i> START WEBCAM DESKTOP
+            </button>
+            <button class="btn-stop" id="btn-webcam-stop" onclick="stopWebcam()">
+              <i data-lucide="square"></i> STOP WEBCAM
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           04 — ADB TOOLBOX
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-toolbox">
+        <div class="section-header">
+          <div>
+            <div class="section-title">ADB Toolbox</div>
+            <div class="section-sub">Kontrol hardware, instalasi APK drag-and-drop, reboot menu, dan media keycodes</div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-title"><i data-lucide="sun"></i> Kecerahan Layar</div>
+            <div class="control-label">Brightness <span id="brightness-val">128</span>/255</div>
+            <input type="range" class="slider" id="brightness-slider" min="0" max="255" value="128"
+              oninput="document.getElementById('brightness-val').textContent=this.value"
+              onchange="setBrightness(this.value)">
+          </div>
+          <div class="card">
+            <div class="card-title"><i data-lucide="volume-2"></i> Volume Media</div>
+            <div class="control-label">Volume <span id="volume-val">5</span>/15</div>
+            <input type="range" class="slider" id="volume-slider" min="0" max="15" value="5"
+              oninput="document.getElementById('volume-val').textContent=this.value"
+              onchange="setVolume(3,this.value)">
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-title"><i data-lucide="package"></i> Install APK (Drag &amp; Drop)</div>
+            <div class="drop-zone" id="apk-drop-zone" onclick="document.getElementById('apk-file-input').click()">
+              <i data-lucide="upload-cloud"></i>
+              <p>Drag &amp; drop file <strong>.apk</strong> di sini<br>atau klik untuk pilih dari PC</p>
+            </div>
+            <input type="file" id="apk-file-input" accept=".apk" style="display:none" onchange="installApk(this.files[0])">
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i data-lucide="power"></i> Reboot &amp; Power Menu</div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <button class="btn btn-full" onclick="rebootDevice('normal')"><i data-lucide="refresh-cw"></i> Reboot Normal</button>
+              <button class="btn btn-full" style="background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.45);color:#fcd34d" onclick="rebootDevice('recovery')"><i data-lucide="shield"></i> Reboot to Recovery</button>
+              <button class="btn btn-full" style="background:rgba(239,68,68,0.14);border-color:rgba(239,68,68,0.45);color:#fca5a5" onclick="rebootDevice('bootloader')"><i data-lucide="cpu"></i> Reboot to Fastboot</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-title"><i data-lucide="gamepad-2"></i> Keyboard &amp; Media Controls</div>
+          <div class="qa-grid">
+            <button class="qa-btn" onclick="sendKey('KEYCODE_HOME')"><i data-lucide="home"></i> Home</button>
+            <button class="qa-btn" onclick="sendKey('KEYCODE_BACK')"><i data-lucide="arrow-left"></i> Back</button>
+            <button class="qa-btn" onclick="sendKey('KEYCODE_MENU')"><i data-lucide="menu"></i> Menu</button>
+            <button class="qa-btn" onclick="sendKey('KEYCODE_APP_SWITCH')"><i data-lucide="layers"></i> Recents</button>
+            <button class="qa-btn success" onclick="sendKey('KEYCODE_MEDIA_PLAY_PAUSE')"><i data-lucide="play"></i> Play/Pause</button>
+            <button class="qa-btn success" onclick="sendKey('KEYCODE_MEDIA_NEXT')"><i data-lucide="skip-forward"></i> Next</button>
+            <button class="qa-btn success" onclick="sendKey('KEYCODE_MEDIA_PREVIOUS')"><i data-lucide="skip-back"></i> Prev</button>
+            <button class="qa-btn" onclick="sendKey('KEYCODE_VOLUME_UP')"><i data-lucide="volume-2"></i> Vol+</button>
+            <button class="qa-btn" onclick="sendKey('KEYCODE_VOLUME_DOWN')"><i data-lucide="volume-1"></i> Vol-</button>
+            <button class="qa-btn" onclick="sendKey('KEYCODE_VOLUME_MUTE')"><i data-lucide="volume-x"></i> Mute</button>
+            <button class="qa-btn warning" onclick="sendKey('KEYCODE_POWER')"><i data-lucide="power"></i> Power</button>
+            <button class="qa-btn warning" onclick="sendKey('KEYCODE_WAKEUP')"><i data-lucide="sun"></i> Wake</button>
+            <button class="qa-btn" onclick="toggleFlashlight()"><i data-lucide="flashlight"></i> Flashlight</button>
+            <button class="qa-btn" onclick="toggleHotspot()"><i data-lucide="wifi"></i> Hotspot</button>
+            <button class="qa-btn" onclick="forceRotate()"><i data-lucide="rotate-cw"></i> Force Rotate</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><i data-lucide="wrench"></i> System Tools</div>
+          <div class="qa-grid">
+            <button class="qa-btn" onclick="quickAction('min-brightness')"><i data-lucide="moon"></i> Redup</button>
+            <button class="qa-btn" onclick="quickAction('max-brightness')"><i data-lucide="sun"></i> Cerah Max</button>
+            <button class="qa-btn warning" onclick="quickAction('clean-ram')"><i data-lucide="cpu"></i> Clean RAM</button>
+            <button class="qa-btn" onclick="quickAction('restart-ui')"><i data-lucide="layout-dashboard"></i> Restart UI</button>
+            <button class="qa-btn" onclick="quickAction('dev-options')"><i data-lucide="code-2"></i> Dev Options</button>
+            <button class="qa-btn success" onclick="quickAction('mirror')"><i data-lucide="monitor-smartphone"></i> Mulai Mirror</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           04B — RAM CLEANER & MEMORY INSPECTOR
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-ram">
+        <div class="section-header">
+          <div>
+            <div class="section-title">RAM Cleaner &amp; Memory Inspector</div>
+            <div class="section-sub">Lihat proses &amp; aplikasi apa saja yang memakan RAM HP kamu, lalu bersihkan secara aman atau mendalam</div>
+          </div>
+          <button class="btn-glass" style="padding:9px 15px;font-size:12px" onclick="analyzeRam()">
+            <i data-lucide="refresh-cw"></i> Analisis Ulang RAM
+          </button>
+        </div>
+
+        <!-- 4 Real Memory Stat Cards -->
+        <div class="ram-stats-4">
+          <div class="ram-stat-card">
+            <small>TOTAL RAM TERPASANG</small>
+            <strong id="ram-an-total">—</strong>
+            <span id="ram-an-used-pct">Terpakai —%</span>
+          </div>
+          <div class="ram-stat-card">
+            <small>TERPAKAI AKTIF</small>
+            <strong id="ram-an-used" style="color:var(--accent-hi)">—</strong>
+            <span id="ram-an-user-vs-sys">App — · Sistem —</span>
+          </div>
+          <div class="ram-stat-card">
+            <small>TERSEDIA (AVAILABLE)</small>
+            <strong id="ram-an-avail" style="color:var(--green)">—</strong>
+            <span id="ram-an-free">Free murni —</span>
+          </div>
+          <div class="ram-stat-card">
+            <small>CACHE &amp; ZRAM SWAP</small>
+            <strong id="ram-an-cache" style="color:var(--cyan)">—</strong>
+            <span id="ram-an-swap">Swap —</span>
+          </div>
+        </div>
+
+        <!-- Visual Breakdown + Clean Actions -->
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-title" style="justify-content:space-between;flex-wrap:wrap">
+            <span style="display:inline-flex;align-items:center;gap:8px"><i data-lucide="pie-chart"></i> Pembagian Penggunaan RAM</span>
+            <span id="ram-fg-badge" class="mini-tag">Foreground: —</span>
+          </div>
+
+          <div class="ram-stacked-bar">
+            <div class="ram-seg seg-user" id="ram-seg-user" style="width:0%"></div>
+            <div class="ram-seg seg-sys" id="ram-seg-sys" style="width:0%"></div>
+            <div class="ram-seg seg-cache" id="ram-seg-cache" style="width:0%"></div>
+            <div class="ram-seg seg-free" id="ram-seg-free" style="width:100%"></div>
+          </div>
+
+          <div class="ram-legend" style="margin-bottom:14px">
+            <span class="ram-legend-item"><span class="ram-legend-dot" style="background:var(--accent-hi)"></span> Aplikasi User (<span id="ram-leg-user">—</span>)</span>
+            <span class="ram-legend-item"><span class="ram-legend-dot" style="background:#8b5cf6"></span> Sistem &amp; Native (<span id="ram-leg-sys">—</span>)</span>
+            <span class="ram-legend-item"><span class="ram-legend-dot" style="background:var(--cyan)"></span> Cache Reclaimable (<span id="ram-leg-cache">—</span>)</span>
+            <span class="ram-legend-item"><span class="ram-legend-dot" style="background:var(--green)"></span> Tersedia (<span id="ram-leg-free">—</span>)</span>
+          </div>
+
+          <div id="ram-oom-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px"></div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn-glass" id="btn-ram-smart" onclick="runRamClean('smart')">
+              <i data-lucide="sparkles"></i> Smart Clean (Aman · Hapus Cache &amp; Background)
+            </button>
+            <button class="btn-crimson" id="btn-ram-deep" onclick="runRamClean('deep')">
+              <i data-lucide="zap"></i> Deep Clean (Force Stop Semua App User di Background)
+            </button>
+          </div>
+
+          <div id="ram-clean-result" class="ram-result-banner">
+            <span id="ram-clean-result-text">—</span>
+            <button class="app-action-btn" onclick="this.parentElement.classList.remove('show')">Tutup</button>
+          </div>
+        </div>
+
+        <!-- Top RAM Consumers Process List -->
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-title" style="justify-content:space-between;flex-wrap:wrap">
+            <span style="display:inline-flex;align-items:center;gap:8px"><i data-lucide="activity"></i> Apa yang Memakan RAM HP Kamu? (Top Proses)</span>
+            <span id="ram-proc-count" class="mini-tag">— proses</span>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
+            <button class="filter-btn active" data-ram-filter="all" onclick="setRamFilter('all', this)">Semua Proses</button>
+            <button class="filter-btn" data-ram-filter="user" onclick="setRamFilter('user', this)">Aplikasi User (Bisa Di-Stop)</button>
+            <button class="filter-btn" data-ram-filter="system" onclick="setRamFilter('system', this)">Sistem &amp; Native</button>
+            <input type="text" class="app-search" id="ram-proc-search" placeholder="Cari nama proses / package..." oninput="renderRamProcesses()" style="flex:1;min-width:180px">
+          </div>
+
+          <div id="ram-proc-list" class="app-list" style="max-height:52vh">
+            <div style="text-align:center;padding:34px;color:var(--text-muted)">
+              Klik <strong>Analisis Ulang RAM</strong> untuk memindai semua aplikasi &amp; proses yang memakan RAM HP kamu.
+            </div>
+          </div>
+        </div>
+
+        <!-- Technical Honest Explanation -->
+        <div class="card" style="border-color:rgba(56,189,248,0.3);background:rgba(56,189,248,0.06)">
+          <div style="display:flex;gap:12px;align-items:flex-start">
+            <i data-lucide="info" style="color:var(--cyan);flex-shrink:0;margin-top:2px;width:18px;height:18px"></i>
+            <div style="font-size:12px;color:var(--text-dim);line-height:1.7">
+              <strong style="color:#7dd3fc">Kenapa HP RAM 8 GB biasanya hanya tersisa 2–3 GB?</strong><br>
+              • <strong>Sistem Android + Kernel + GPU/Modem</strong> secara normal memakai ~2.2–3.0 GB terus-menerus (tidak bisa dihentikan tanpa root).<br>
+              • <strong>Linux Page Cache &amp; Cached Apps</strong> sengaja disimpan di RAM agar buka aplikasi cepat — Android otomatis melepasnya saat game/app berat butuh RAM, jadi patokan RAM kosong asli adalah <strong>Available</strong>, bukan <em>Free</em>.<br>
+              • Gunakan <strong>Deep Clean</strong> atau tombol <strong>Force Stop</strong> di daftar atas untuk mematikan aplikasi user pihak ke-3 (seperti media sosial, browser, atau game yang nyangkut di background).
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           05 — FIX CENTER
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-fixcenter">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Fix Center</div>
+            <div class="section-sub">40+ one-click Android &amp; Sony fixes persisten dengan toggle real-time</div>
+          </div>
+        </div>
+
+        <div class="fix-cat-tabs" id="fix-cat-tabs">
+          <button class="fix-cat-tab active" data-cat="all" onclick="filterFixCategory('all', this)"><i data-lucide="layout-grid"></i> Semua</button>
+          <button class="fix-cat-tab" data-cat="fav" onclick="filterFixCategory('fav', this)"><i data-lucide="sparkles"></i> Sony Fav</button>
+          <button class="fix-cat-tab" data-cat="display" onclick="filterFixCategory('display', this)"><i data-lucide="monitor"></i> Layar</button>
+          <button class="fix-cat-tab" data-cat="font" onclick="filterFixCategory('font', this)"><i data-lucide="type"></i> Ukuran Font</button>
+          <button class="fix-cat-tab" data-cat="sensor" onclick="filterFixCategory('sensor', this)"><i data-lucide="crosshair"></i> Sensor &amp; Input</button>
+          <button class="fix-cat-tab" data-cat="perf" onclick="filterFixCategory('perf', this)"><i data-lucide="zap"></i> Performa &amp; Dev</button>
+          <button class="fix-cat-tab" data-cat="conn" onclick="filterFixCategory('conn', this)"><i data-lucide="wifi"></i> Koneksi</button>
+        </div>
+
+        <div class="fix-group" data-fix-cat="fav">
+          <div class="fix-category-label"><i data-lucide="sparkles"></i> Favorit (Sony)</div>
+          <div class="fix-grid">
+            <div class="fix-card" onclick="applyFix('safe-mode','Disable Safe Mode')">
+              <div class="fix-badge">Fav</div>
+              <div class="fix-icon"><i data-lucide="shield-off"></i></div>
+              <div class="fix-title">Disable Safe Mode</div>
+              <div class="fix-desc">Cegah masuk safe mode meski tombol volume tertekan saat boot</div>
+            </div>
+            <div class="fix-card" onclick="applyFix('lid-sensor','Fix Blank Screen')">
+              <div class="fix-badge">Fav</div>
+              <div class="fix-icon"><i data-lucide="eye"></i></div>
+              <div class="fix-title">Fix Blank Screen</div>
+              <div class="fix-desc">Nonaktifkan sensor lid/magnet penyebab layar mati</div>
+            </div>
+            <div class="fix-card" onclick="applyFix('screen-always-on','Screen Always On')">
+              <div class="fix-icon"><i data-lucide="monitor"></i></div>
+              <div class="fix-title">Screen Always On</div>
+              <div class="fix-desc">Paksa layar selalu menyala (timeout = max)</div>
+            </div>
+            <div class="fix-card" onclick="applyFix('dismiss-keyguard','Dismiss Keyguard')">
+              <div class="fix-icon"><i data-lucide="unlock"></i></div>
+              <div class="fix-title">Dismiss Keyguard</div>
+              <div class="fix-desc">Bypass lock screen tanpa PIN / swipe</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fix-group" data-fix-cat="display">
+          <div class="fix-category-label"><i data-lucide="monitor"></i> Layar &amp; Tampilan</div>
+          <div class="fix-grid">
+            <div class="fix-card toggle-card" id="fix-auto-rotate" onclick="toggleFix('auto-rotate')">
+              <div class="fix-icon"><i data-lucide="rotate-cw"></i></div>
+              <div class="fix-title">Auto-Rotate</div>
+              <div class="fix-desc">Putar layar otomatis menggunakan gyroscope</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-dark-mode" onclick="toggleFix('dark-mode')">
+              <div class="fix-icon"><i data-lucide="moon"></i></div>
+              <div class="fix-title">Dark Mode</div>
+              <div class="fix-desc">Gunakan tampilan gelap sistem (night mode)</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-auto-brightness" onclick="toggleFix('auto-brightness')">
+              <div class="fix-icon"><i data-lucide="sun-medium"></i></div>
+              <div class="fix-title">Auto Brightness</div>
+              <div class="fix-desc">Sesuaikan kecerahan otomatis via sensor cahaya</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-immersive" onclick="toggleFix('immersive')">
+              <div class="fix-icon"><i data-lucide="maximize"></i></div>
+              <div class="fix-title">Immersive Mode</div>
+              <div class="fix-desc">Sembunyikan status bar &amp; navigasi (fullscreen)</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fix-group" data-fix-cat="font">
+          <div class="fix-category-label"><i data-lucide="type"></i> Ukuran Font</div>
+          <div class="fix-grid">
+            <div class="fix-card" onclick="applyFix('font-small','Font Kecil')">
+              <div class="fix-icon" style="font-size:12px;font-weight:800">Aa</div>
+              <div class="fix-title">Font Kecil (0.85x)</div>
+              <div class="fix-desc">Perkecil ukuran teks sistem</div>
+            </div>
+            <div class="fix-card" onclick="applyFix('font-normal','Font Normal')">
+              <div class="fix-icon" style="font-size:15px;font-weight:800">Aa</div>
+              <div class="fix-title">Font Normal (1.0x)</div>
+              <div class="fix-desc">Reset ukuran teks ke default</div>
+            </div>
+            <div class="fix-card" onclick="applyFix('font-large','Font Besar')">
+              <div class="fix-icon" style="font-size:18px;font-weight:800">Aa</div>
+              <div class="fix-title">Font Besar (1.15x)</div>
+              <div class="fix-desc">Perbesar ukuran teks sistem</div>
+            </div>
+            <div class="fix-card" onclick="applyFix('font-huge','Font Sangat Besar')">
+              <div class="fix-icon" style="font-size:21px;font-weight:800">Aa</div>
+              <div class="fix-title">Font Huge (1.3x)</div>
+              <div class="fix-desc">Ukuran teks sangat besar</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fix-group" data-fix-cat="sensor">
+          <div class="fix-category-label"><i data-lucide="crosshair"></i> Sensor &amp; Input</div>
+          <div class="fix-grid">
+            <div class="fix-card toggle-card" id="fix-show-touches" onclick="toggleFix('show-touches')">
+              <div class="fix-icon"><i data-lucide="pointer"></i></div>
+              <div class="fix-title">Tampilkan Sentuhan</div>
+              <div class="fix-desc">Tampilkan titik visual di layar saat disentuh</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-haptic" onclick="toggleFix('haptic')">
+              <div class="fix-icon"><i data-lucide="zap"></i></div>
+              <div class="fix-title">Getaran Haptic</div>
+              <div class="fix-desc">Getaran respon sentuhan saat mengetik / menekan</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-location" onclick="toggleFix('location')">
+              <div class="fix-icon"><i data-lucide="map-pin"></i></div>
+              <div class="fix-title">GPS / Lokasi</div>
+              <div class="fix-desc">Aktifkan modul sensor penunjuk lokasi satelit GPS</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-pointer-location" onclick="toggleFix('pointer-location')">
+              <div class="fix-icon"><i data-lucide="crosshair"></i></div>
+              <div class="fix-title">Lokasi Pointer</div>
+              <div class="fix-desc">Garis bantu koordinat X/Y sentuhan di layar atas</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fix-group" data-fix-cat="perf">
+          <div class="fix-category-label"><i data-lucide="zap"></i> Performa &amp; Developer</div>
+          <div class="fix-grid">
+            <div class="fix-card toggle-card" id="fix-battery-saver" onclick="toggleFix('battery-saver')">
+              <div class="fix-icon"><i data-lucide="battery-low"></i></div>
+              <div class="fix-title">Penghemat Daya</div>
+              <div class="fix-desc">Mode hemat baterai (batasi performa background)</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card" onclick="applyFix('animation-off','Animasi Mati')">
+              <div class="fix-icon"><i data-lucide="fast-forward"></i></div>
+              <div class="fix-title">Animasi OFF</div>
+              <div class="fix-desc">Matikan animasi transisi (HP jadi terasa instan)</div>
+            </div>
+            <div class="fix-card" onclick="applyFix('animation-fast','Animasi 0.5x')">
+              <div class="fix-icon"><i data-lucide="gauge"></i></div>
+              <div class="fix-title">Animasi 0.5x</div>
+              <div class="fix-desc">Percepat gerakan animasi sistem menjadi 2x</div>
+            </div>
+            <div class="fix-card" onclick="applyFix('animation-on','Animasi 1x')">
+              <div class="fix-icon"><i data-lucide="play"></i></div>
+              <div class="fix-title">Animasi Normal (1x)</div>
+              <div class="fix-desc">Kembalikan kecepatan gerakan animasi bawaan</div>
+            </div>
+            <div class="fix-card fix-warning" onclick="applyFix('kill-bg-apps','Tutup Background Apps')">
+              <div class="fix-icon"><i data-lucide="square"></i></div>
+              <div class="fix-title">Kill Background Apps</div>
+              <div class="fix-desc">Bebaskan RAM dengan menutup aplikasi latar belakang</div>
+            </div>
+            <div class="fix-card fix-warning" onclick="applyFix('force-gc','Force GC RAM')">
+              <div class="fix-icon"><i data-lucide="trash-2"></i></div>
+              <div class="fix-title">Force GC (Clean Memory)</div>
+              <div class="fix-desc">Paksa sistem membebaskan memori RAM tidak terpakai</div>
+            </div>
+            <div class="fix-card fix-danger" onclick="if(confirm('Ini akan menonaktifkan USB Debugging! Hubungan PC ke HP akan langsung putus. Lanjutkan?')) applyFix('usb-debug-off','Matikan USB Debugging')">
+              <div class="fix-icon"><i data-lucide="usb"></i></div>
+              <div class="fix-title">Disable USB Debugging</div>
+              <div class="fix-desc">Matikan koneksi USB debug (butuh colok ulang)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fix-group" data-fix-cat="conn">
+          <div class="fix-category-label"><i data-lucide="wifi"></i> Toggle Koneksi</div>
+          <div class="fix-grid">
+            <div class="fix-card toggle-card" id="fix-wifi" onclick="toggleFix('wifi')">
+              <div class="fix-icon"><i data-lucide="wifi"></i></div>
+              <div class="fix-title">WiFi</div>
+              <div class="fix-desc">Toggle koneksi nirkabel jaringan WiFi</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-bluetooth" onclick="toggleFix('bluetooth')">
+              <div class="fix-icon"><i data-lucide="bluetooth"></i></div>
+              <div class="fix-title">Bluetooth</div>
+              <div class="fix-desc">Toggle koneksi nirkabel Bluetooth audio/transfer</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-mobile-data" onclick="toggleFix('mobile-data')">
+              <div class="fix-icon"><i data-lucide="signal"></i></div>
+              <div class="fix-title">Mobile Data</div>
+              <div class="fix-desc">Toggle modul pemancar data seluler kartu SIM</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-nfc" onclick="toggleFix('nfc')">
+              <div class="fix-icon"><i data-lucide="nfc"></i></div>
+              <div class="fix-title">NFC</div>
+              <div class="fix-desc">Toggle sensor transfer data jarak dekat (NFC e-money)</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card" id="fix-hotspot" onclick="toggleFix('hotspot')">
+              <div class="fix-icon"><i data-lucide="wifi-high"></i></div>
+              <div class="fix-title">Hotspot / Tethering</div>
+              <div class="fix-desc">Bagikan koneksi internet HP ke PC via WiFi hotspot</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+            <div class="fix-card toggle-card fix-danger" id="fix-airplane" onclick="toggleFix('airplane')">
+              <div class="fix-icon"><i data-lucide="plane"></i></div>
+              <div class="fix-title">Mode Pesawat</div>
+              <div class="fix-desc">Matikan seluruh koneksi radio nirkabel HP</div>
+              <div class="toggle-switch"><div class="toggle-knob"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.08)">
+          <div style="display:flex;gap:12px;align-items:flex-start">
+            <i data-lucide="info" style="color:var(--orange);flex-shrink:0;margin-top:2px;width:18px;height:18px"></i>
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#fcd34d;margin-bottom:4px">Catatan Penting</div>
+              <div style="font-size:12px;color:var(--text-dim);line-height:1.7">
+                • <strong>Fingerprint &amp; Gyroscope</strong> tidak bisa di-toggle via ADB tanpa root (limitasi hardware Android).<br>
+                • <strong>Auto-Rotate ON</strong> menggunakan sensor accelerometer/gyroscope untuk fitur rotasi layar.<br>
+                • Semua perubahan di Fix Center bersifat persisten saat reboot kecuali Immersive Mode.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           06 — APP MANAGER
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-apps">
+        <div class="section-header">
+          <div>
+            <div class="section-title">App Manager</div>
+            <div class="section-sub">Kelola, force stop, clear data, dan uninstall aplikasi perangkat via ADB</div>
+          </div>
+        </div>
+
+        <div class="toolbar-glass">
+          <button class="filter-btn active" onclick="loadApps('user',this)">User Apps</button>
+          <button class="filter-btn" onclick="loadApps('system',this)">System Apps</button>
+          <button class="filter-btn" onclick="loadApps('all',this)">Semua</button>
+          <input type="text" class="app-search" id="app-search" placeholder="Cari package name..." oninput="filterApps(this.value)" style="flex:1;min-width:200px">
+          <button class="btn" onclick="refreshApps()" style="padding:9px 14px"><i data-lucide="refresh-cw"></i></button>
+        </div>
+
+        <div id="app-count" style="font-size:12px;color:var(--text-muted);margin-bottom:10px"></div>
+        <div class="app-list" id="app-list">
+          <div style="text-align:center;padding:40px;color:var(--text-muted)">
+            <p>Pilih filter di atas untuk memuat daftar aplikasi</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           07 — FILE MANAGER
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-files">
+        <div class="section-header">
+          <div>
+            <div class="section-title">File Manager</div>
+            <div class="section-sub">Browse, download (pull), dan kelola file langsung di penyimpanan Android</div>
+          </div>
+        </div>
+
+        <div class="toolbar-glass">
+          <button class="btn" id="btn-fm-back" onclick="navigateBack()" style="padding:9px 12px" title="Kembali"><i data-lucide="arrow-left"></i></button>
+          <div id="fm-breadcrumb" style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--text);background:var(--surface-recess);padding:9px 14px;border-radius:11px;border:1px solid var(--border)">/sdcard</div>
+          <div style="display:flex;gap:4px;background:var(--surface-recess);padding:3px;border-radius:999px;border:1px solid var(--border)">
+            <button class="fm-view-btn active" id="btn-fm-list" onclick="setFileViewMode('list')" title="List View"><i data-lucide="list"></i></button>
+            <button class="fm-view-btn" id="btn-fm-grid" onclick="setFileViewMode('grid')" title="Gallery Grid View"><i data-lucide="layout-grid"></i></button>
+          </div>
+          <button class="btn" onclick="refreshFiles()" style="padding:9px 12px" title="Refresh"><i data-lucide="refresh-cw"></i></button>
+        </div>
+
+        <div class="qa-strip">
+          <button class="qa-pill" onclick="loadFiles('/sdcard')"><i data-lucide="folder"></i> /sdcard</button>
+          <button class="qa-pill" onclick="loadFiles('/sdcard/DCIM')"><i data-lucide="camera"></i> DCIM</button>
+          <button class="qa-pill" onclick="loadFiles('/sdcard/Download')"><i data-lucide="download"></i> Download</button>
+          <button class="qa-pill" onclick="loadFiles('/sdcard/Movies')"><i data-lucide="film"></i> Movies</button>
+          <button class="qa-pill" onclick="loadFiles('/sdcard/Documents')"><i data-lucide="file-text"></i> Documents</button>
+        </div>
+
+        <div id="file-list" class="app-list">
+          <div style="text-align:center;padding:40px;color:var(--text-muted)">
+            <div class="loading" style="margin:0 auto 12px"></div>
+            <p>Memuat file...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           08 — LOGCAT VIEWER
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-logcat">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Logcat Viewer</div>
+            <div class="section-sub">Monitor log sistem Android secara real-time dengan filter level dan tag</div>
+          </div>
+        </div>
+
+        <div class="toolbar-glass">
+          <select class="input-field" id="logcat-level" style="width:auto">
+            <option value="*:V">Verbose (semua)</option>
+            <option value="*:D">Debug</option>
+            <option value="*:I" selected>Info</option>
+            <option value="*:W">Warning</option>
+            <option value="*:E">Error only</option>
+          </select>
+          <input type="text" class="input-field" id="logcat-filter-tag" placeholder="Filter tag (misal: ActivityManager)" style="flex:1;min-width:180px">
+          <button class="btn-crimson" style="padding:9px 16px;font-size:12.5px" id="btn-logcat-toggle" onclick="toggleLogcat()"><i data-lucide="play"></i> Start</button>
+          <button class="btn" onclick="clearLogcat()" style="background:rgba(239,68,68,0.16);border-color:rgba(239,68,68,0.45);color:#fca5a5"><i data-lucide="trash-2"></i> Clear</button>
+          <button class="btn" onclick="downloadLog()" title="Export Log"><i data-lucide="download"></i> Export</button>
+        </div>
+
+        <div class="terminal-wrapper">
+          <div class="terminal-topbar">
+            <div class="terminal-dots">
+              <div class="terminal-dot red"></div>
+              <div class="terminal-dot yellow"></div>
+              <div class="terminal-dot green"></div>
+            </div>
+            <div class="terminal-title">Android Logcat — Real-time Stream</div>
+            <div id="logcat-status" style="margin-left:auto;font-size:11.5px;font-weight:600;color:var(--text-muted)">● Stopped</div>
+          </div>
+          <div class="terminal-output" id="logcat-output" style="font-size:11.5px">
+            <div class="term-line info">Klik "Start" untuk mulai monitoring logcat...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           09 — SMART CONNECT HUB (USB, 1-Click Wi-Fi, Android 11+ Pairing)
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-wireless">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Connect Hub</div>
+            <div class="section-sub">Hubungkan HP via USB, pindah ke Wi-Fi 1-klik, atau pairing Android 11+ tanpa kabel</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-glass" style="padding:9px 14px;font-size:12px" onclick="discoverMdnsDevices()">
+              <i data-lucide="radar"></i> Scan Wi-Fi (mDNS)
+            </button>
+            <button class="btn" style="padding:9px 14px;font-size:12px" onclick="restartAdbServer()">
+              <i data-lucide="refresh-cw"></i> Restart ADB
+            </button>
+          </div>
+        </div>
+
+        <!-- 1. Live Detected Devices (USB + Wi-Fi + Unauthorized/Offline guidance) -->
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-title" style="justify-content:space-between">
+            <span style="display:inline-flex;align-items:center;gap:8px">
+              <i data-lucide="smartphone"></i> Perangkat Terdeteksi (Real-Time)
+            </span>
+            <span id="connect-device-summary" class="mini-tag">Memindai...</span>
+          </div>
+          <div id="connect-detected-list" class="connect-devices-grid">
+            <div style="font-size:12.5px;color:var(--text-muted);padding:10px 4px">Memindai perangkat USB &amp; Wi-Fi...</div>
+          </div>
+        </div>
+
+        <!-- 2. Choose Connection Mode (3 Logical Flows) -->
+        <div class="connect-mode-tabs">
+          <button class="connect-mode-tab active" data-cmode="usb-wifi" onclick="switchConnectMode('usb-wifi', this)">
+            <div class="mode-ico"><i data-lucide="zap"></i></div>
+            <div>
+              <strong>1. USB → Wi-Fi (1-Klik)</strong>
+              <span>Paling mudah · otomatis aktifkan &amp; konek</span>
+            </div>
+          </button>
+
+          <button class="connect-mode-tab" data-cmode="pair" onclick="switchConnectMode('pair', this)">
+            <div class="mode-ico"><i data-lucide="wifi"></i></div>
+            <div>
+              <strong>2. Tanpa Kabel (Android 11+)</strong>
+              <span>Pairing 6 digit · zero kabel USB</span>
+            </div>
+          </button>
+
+          <button class="connect-mode-tab" data-cmode="manual" onclick="switchConnectMode('manual', this)">
+            <div class="mode-ico"><i data-lucide="bookmark"></i></div>
+            <div>
+              <strong>3. Manual IP &amp; Tersimpan</strong>
+              <span>Reconnect 1-klik ke perangkat lama</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- MODE 1: 1-Click USB -> Wi-Fi Auto-Switch -->
+        <div class="connect-mode-panel active" id="cmode-usb-wifi">
+          <div class="wireless-grid">
+            <div class="card">
+              <div class="card-title"><i data-lucide="usb"></i> Pindah USB ke Wi-Fi Otomatis</div>
+              <p style="font-size:12.5px;color:var(--text-dim);line-height:1.6;margin-bottom:16px">
+                Colokkan HP lewat kabel USB (pastikan HP &amp; PC di Wi-Fi yang sama), lalu klik 1 tombol di bawah. ScrcpyHub otomatis mengaktifkan port 5555, membaca IP HP, dan langsung menghubungkan Wi-Fi.
+              </p>
+
+              <div id="usb-switch-status" class="cmd-box" style="margin-bottom:16px">
+                <div style="font-size:11.5px;color:var(--text-muted)">Status USB: menunggu perangkat USB terdeteksi...</div>
+              </div>
+
+              <button class="btn-crimson" id="btn-auto-switch-wifi" style="width:100%" onclick="autoSwitchUsbToWifi()">
+                <i data-lucide="zap"></i> Switch USB → Wi-Fi Otomatis (1-Klik)
+              </button>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><i data-lucide="list-checks"></i> Progres Koneksi Otomatis</div>
+              <div class="step-tracker" id="usb-switch-steps">
+                <div class="step-row" id="sw-step-1"><span class="step-num">1</span><span>Deteksi perangkat USB &amp; cek izin USB Debugging</span></div>
+                <div class="step-row" id="sw-step-2"><span class="step-num">2</span><span>Aktifkan ADB TCP/IP port 5555 &amp; baca IP Wi-Fi HP</span></div>
+                <div class="step-row" id="sw-step-3"><span class="step-num">3</span><span>Hubungkan ADB Wi-Fi otomatis — setelah ini kabel USB aman dicabut</span></div>
+              </div>
+              <div id="wireless-ip-result" style="margin-top:14px;display:none">
+                <div style="background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.4);border-radius:12px;padding:12px;font-family:'Fira Code',monospace;font-size:12.5px">
+                  Terhubung Wi-Fi: <strong id="wireless-ip-text" style="color:#86efac">—</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE 2: Wireless Pairing (Android 11+, NO USB REQUIRED) -->
+        <div class="connect-mode-panel" id="cmode-pair">
+          <div class="wireless-grid">
+            <div class="card">
+              <div class="card-title"><i data-lucide="key-round"></i> Pairing Kode 6 Digit (Tanpa Kabel USB)</div>
+
+              <!-- Auto-discovered mDNS targets -->
+              <div class="cmd-box" style="margin-bottom:14px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <span style="font-size:11px;font-weight:700;color:var(--cyan);letter-spacing:0.5px">PERANGKAT TERDETEKSI DI WI-FI (mDNS)</span>
+                  <button class="app-action-btn" onclick="discoverMdnsDevices()"><i data-lucide="refresh-cw"></i> Scan</button>
+                </div>
+                <div id="mdns-discovered-list" class="mdns-chip-list">
+                  <span style="font-size:11.5px;color:var(--text-muted)">Klik Scan setelah membuka menu Wireless Debugging di HP.</span>
+                </div>
+              </div>
+
+              <div class="input-group">
+                <label class="input-label">IP &amp; Port Pairing (dari layar "Pair device with pairing code")</label>
+                <input type="text" class="input-field" id="pair-address" placeholder="Contoh: 192.168.1.14:37429">
+              </div>
+              <div class="input-group">
+                <label class="input-label">Kode Pairing (6 Digit)</label>
+                <input type="text" class="input-field" id="pair-code" placeholder="Contoh: 482910" maxlength="6" style="letter-spacing:4px;font-weight:700;font-size:15px">
+              </div>
+              <button class="btn-crimson" id="btn-pair-connect" style="width:100%" onclick="pairWirelessDevice()">
+                <i data-lucide="link"></i> Pair &amp; Hubungkan Otomatis
+              </button>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><i data-lucide="smartphone"></i> Cara Pairing Tanpa Kabel (Android 11+)</div>
+              <div class="step-tracker">
+                <div class="step-row"><span class="step-num">1</span><span>Di HP, buka <strong>Settings → Developer Options → Wireless Debugging</strong> lalu aktifkan.</span></div>
+                <div class="step-row"><span class="step-num">2</span><span>Ketuk <strong>Pair device with pairing code</strong> — layar HP akan menampilkan <strong>IP:Port</strong> dan <strong>6 digit kode</strong>.</span></div>
+                <div class="step-row"><span class="step-num">3</span><span>Klik <strong>Scan</strong> di samping (atau ketik IP:Port &amp; kode 6 digit), lalu tekan <strong>Pair &amp; Hubungkan</strong>. ScrcpyHub akan otomatis mendeteksi port connect HP kamu!</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE 3: Manual IP & Saved Wi-Fi Devices (1-Click Reconnect) -->
+        <div class="connect-mode-panel" id="cmode-manual">
+          <div class="wireless-grid">
+            <div class="card">
+              <div class="card-title"><i data-lucide="plug"></i> Quick Connect IP / Port</div>
+              <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">
+                Cukup ketik <code>192.168.1.14</code> (otomatis port 5555) atau lengkapi port seperti <code>192.168.1.14:41235</code>.
+              </p>
+              <div class="input-group">
+                <label class="input-label">Alamat IP atau IP:Port</label>
+                <input type="text" class="input-field" id="connect-ip" placeholder="192.168.1.14 atau 192.168.1.14:41235" onkeydown="if(event.key==='Enter')connectWireless()">
+              </div>
+              <input type="hidden" id="connect-port" value="5555">
+              <div style="display:flex;gap:10px">
+                <button class="btn-crimson" style="flex:1" onclick="connectWireless()"><i data-lucide="plug"></i> Connect</button>
+                <button class="btn" onclick="disconnectWireless()" style="background:rgba(239,68,68,0.16);border-color:rgba(239,68,68,0.45);color:#fca5a5" title="Putuskan semua Wi-Fi ADB"><i data-lucide="unplug"></i> Disconnect All</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="justify-content:space-between">
+                <span style="display:inline-flex;align-items:center;gap:8px"><i data-lucide="bookmark"></i> Perangkat Wi-Fi Tersimpan</span>
+                <button class="app-action-btn" onclick="loadSavedWifiDevices()"><i data-lucide="refresh-cw"></i></button>
+              </div>
+              <div id="saved-wifi-list" style="display:flex;flex-direction:column;gap:8px">
+                <div style="font-size:12px;color:var(--text-muted)">Belum ada perangkat Wi-Fi tersimpan. Perangkat yang berhasil terhubung otomatis muncul di sini untuk 1-klik reconnect.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           10 — ADB SHELL TERMINAL
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-terminal">
+        <div class="section-header">
+          <div>
+            <div class="section-title">ADB Shell Terminal</div>
+            <div class="section-sub">Terminal interaktif langsung ke perangkat Android dengan 12 quick commands</div>
+          </div>
+        </div>
+
+        <div class="quick-cmds">
+          <button class="quick-cmd" onclick="termCmd('ls /sdcard')">ls /sdcard</button>
+          <button class="quick-cmd" onclick="termCmd('ps -A | head -20')">ps list</button>
+          <button class="quick-cmd" onclick="termCmd('df -h')">df -h</button>
+          <button class="quick-cmd" onclick="termCmd('cat /proc/meminfo')">meminfo</button>
+          <button class="quick-cmd" onclick="termCmd('getprop ro.product.model')">model</button>
+          <button class="quick-cmd" onclick="termCmd('dumpsys battery')">battery</button>
+          <button class="quick-cmd" onclick="termCmd('settings list global')">global settings</button>
+          <button class="quick-cmd" onclick="termCmd('pm list packages -3')">user apps</button>
+          <button class="quick-cmd" onclick="termCmd('ip route')">ip route</button>
+          <button class="quick-cmd" onclick="termCmd('logcat -d -t 50')">last 50 logs</button>
+          <button class="quick-cmd" onclick="termCmd('wm size')">screen size</button>
+          <button class="quick-cmd" onclick="termCmd('dumpsys power | grep mWakefulness')">wake state</button>
+        </div>
+
+        <div class="terminal-wrapper">
+          <div class="terminal-topbar">
+            <div class="terminal-dots">
+              <div class="terminal-dot red"></div>
+              <div class="terminal-dot yellow"></div>
+              <div class="terminal-dot green"></div>
+            </div>
+            <div class="terminal-title" id="term-device-title">adb shell</div>
+            <button class="app-action-btn" style="margin-left:auto" onclick="clearTerminal()">Clear</button>
+            <button class="btn" style="padding:5px 12px;font-size:11.5px" id="term-connect-btn" onclick="toggleTerminal()">Connect</button>
+          </div>
+          <div class="terminal-output" id="terminal-output">
+            <div class="term-line info">ScrcpyHub Shell — klik "Connect" untuk memulai sesi ADB Shell</div>
+          </div>
+          <div class="terminal-input-row">
+            <span class="term-prompt">shell $</span>
+            <input type="text" class="terminal-input" id="terminal-input" placeholder="Ketik perintah ADB shell..." onkeydown="handleTermInput(event)">
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════════════
+           11 — SETTINGS
+           ══════════════════════════════════════════════════════════════════ -->
+      <section class="section" id="section-settings">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Settings</div>
+            <div class="section-sub">Konfigurasi tampilan Monochrome Bento Studio, refresh interval, driver, dan ADB server</div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-title"><i data-lucide="sparkles"></i> Tampilan &amp; Accent Color</div>
+            <div class="control-group" style="margin-bottom:0">
+              <label class="input-label">Pilih Warna Aksen (Tactile Surface)</label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px" id="color-swatches">
+                <div class="color-swatch active" data-color="#f4f4f5" style="background:#f4f4f5" title="Chalk White (Default)"></div>
+                <div class="color-swatch" data-color="#d4d4d8" style="background:#d4d4d8" title="Brushed Aluminum"></div>
+                <div class="color-swatch" data-color="#e7e5e4" style="background:#e7e5e4" title="Warm Stone"></div>
+                <div class="color-swatch" data-color="#a1a1aa" style="background:#a1a1aa" title="Graphite Silver"></div>
+                <div class="color-swatch" data-color="#f97316" style="background:#f97316" title="Braun Orange"></div>
+                <div class="color-swatch" data-color="#4ade80" style="background:#4ade80" title="Signal Green"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i data-lucide="refresh-cw"></i> Auto Refresh Dashboard</div>
+            <div class="control-group">
+              <div class="control-label">Interval refresh telemetry <span id="refresh-val">10</span>s</div>
+              <input type="range" class="slider" id="refresh-interval" min="3" max="60" step="1" value="10"
+                oninput="document.getElementById('refresh-val').textContent=this.value">
+            </div>
+            <button class="btn-crimson" style="width:100%" onclick="saveSettings()"><i data-lucide="save"></i> Simpan Settings</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i data-lucide="info"></i> Informasi Aplikasi</div>
+            <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--text-muted)">
+              <div style="display:flex;justify-content:space-between"><span>Versi ScrcpyHub</span><span style="color:var(--text);font-weight:700">v3.0 Monochrome Bento</span></div>
+              <div style="display:flex;justify-content:space-between"><span>Versi scrcpy</span><span style="color:var(--cyan);font-weight:600">3.3.4</span></div>
+              <div style="display:flex;justify-content:space-between"><span>Server Port</span><span style="color:#86efac;font-weight:600">3007</span></div>
+              <div style="display:flex;justify-content:space-between"><span>ADB Path</span><span style="color:var(--text-dim);font-family:'JetBrains Mono',monospace;font-size:11.5px">bin/scrcpy/adb.exe</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i data-lucide="camera"></i> ScrcpyHub Virtual Camera Setup</div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <button class="btn btn-full success" onclick="registerWebcamDriver('install')">
+                <i data-lucide="shield-check"></i> Register ScrcpyHub Webcam
+              </button>
+              <button class="btn btn-full" style="background:rgba(239,68,68,0.14);border-color:rgba(239,68,68,0.45);color:#fca5a5" onclick="registerWebcamDriver('uninstall')">
+                <i data-lucide="trash-2"></i> Unregister ScrcpyHub Webcam
+              </button>
+              <p style="font-size:11px;color:var(--text-muted)">
+                Mendaftarkan <strong>ScrcpyHub Webcam</strong> ke Windows DirectShow agar muncul di Zoom/Discord (butuh hak Administrator).
+              </p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i data-lucide="terminal"></i> ADB Server Commands</div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <button class="btn btn-full" onclick="api('/api/devices').then(d=>toast(d.devices.length+' device(s) terhubung','info'))">
+                <i data-lucide="search"></i> Scan Devices
+              </button>
+              <button class="btn btn-full" onclick="api('/api/wireless/enable','POST').then(d=>toast('ADB Wireless enabled','success'))">
+                <i data-lucide="wifi"></i> Enable ADB Wireless
+              </button>
+              <button class="btn btn-full" style="background:rgba(239,68,68,0.14);border-color:rgba(239,68,68,0.45);color:#fca5a5"
+                onclick="if(confirm('Kill ADB server?'))api('/api/adb/kill','POST').catch(()=>toast('ADB server stop requested','info'))">
+                <i data-lucide="x-circle"></i> Kill ADB Server
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ── File Manager Liquid Glass Lightbox Preview Modal ── -->
+<div id="file-preview-modal" class="preview-lightbox" onclick="if(event.target===this)closeFilePreview()">
+  <div class="preview-dialog">
+    <div class="preview-topbar">
+      <div style="min-width:0;display:flex;align-items:center;gap:10px">
+        <span class="bento-pill-tag" id="preview-counter">1 / 1</span>
+        <strong id="preview-filename" style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Preview</strong>
+        <span id="preview-size" style="font-size:11.5px;color:var(--text-muted);font-family:'JetBrains Mono',monospace"></span>
       </div>
-    </section>
-
-    <!-- ── Terminal ── -->
-    <section class="section" id="section-terminal">
-      <div class="section-title">ADB shell</div>
-      <div class="section-sub">Shell interaktif langsung ke perangkat</div>
-
-      <div class="quick-cmds">
-        <button class="quick-cmd" onclick="termCmd('ls /sdcard')">ls /sdcard</button>
-        <button class="quick-cmd" onclick="termCmd('ps -A | head -20')">ps list</button>
-        <button class="quick-cmd" onclick="termCmd('df -h')">df -h</button>
-        <button class="quick-cmd" onclick="termCmd('cat /proc/meminfo')">meminfo</button>
-        <button class="quick-cmd" onclick="termCmd('getprop ro.product.model')">model</button>
-        <button class="quick-cmd" onclick="termCmd('dumpsys battery')">battery</button>
-        <button class="quick-cmd" onclick="termCmd('settings list global')">global settings</button>
-        <button class="quick-cmd" onclick="termCmd('pm list packages -3')">user apps</button>
-        <button class="quick-cmd" onclick="termCmd('ip route')">ip route</button>
-        <button class="quick-cmd" onclick="termCmd('logcat -d -t 50')">last 50 logs</button>
-        <button class="quick-cmd" onclick="termCmd('wm size')">screen size</button>
-        <button class="quick-cmd" onclick="termCmd('dumpsys power | grep mWakefulness')">wake state</button>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+        <button class="btn-glass" style="padding:7px 13px;font-size:12px" id="preview-btn-dl" onclick="previewDownloadCurrent()"><i data-lucide="download"></i> Download</button>
+        <button class="app-action-btn danger" style="padding:7px 12px;font-size:12px" id="preview-btn-del" onclick="previewDeleteCurrent()">Delete</button>
+        <button class="topbar-icon-btn" onclick="closeFilePreview()" title="Tutup (Esc)"><i data-lucide="x"></i></button>
       </div>
-
-      <div class="terminal-wrapper">
-        <div class="terminal-topbar">
-          <div class="terminal-title" id="term-device-title">adb shell</div>
-          <button class="btn btn-sm spacer" onclick="clearTerminal()">Clear</button>
-          <button class="btn btn-sm" id="term-connect-btn" onclick="toggleTerminal()">Connect</button>
-        </div>
-        <div class="terminal-output" id="terminal-output">
-          <div class="term-line info">Klik Connect untuk memulai sesi ADB shell</div>
-        </div>
-        <div class="terminal-input-row">
-          <span class="term-prompt">shell $</span>
-          <input type="text" class="terminal-input" id="terminal-input" placeholder="Perintah" onkeydown="handleTermInput(event)">
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Settings ── -->
-    <section class="section" id="section-settings">
-      <div class="section-title">Settings</div>
-      <div class="section-sub">Konfigurasi ScrcpyHub</div>
-
-      <div class="settings-grid">
-        <div class="card">
-          <div class="card-title">Tampilan</div>
-          <div class="control-group" data-no-i18n>
-            <label class="input-label">Bahasa / Language</label>
-            <div class="toggle-group">
-              <button class="toggle-btn" data-lang="id">Bahasa Indonesia</button>
-              <button class="toggle-btn" data-lang="en">English</button>
-            </div>
-          </div>
-          <div class="control-group">
-            <label class="input-label">Warna aksen</label>
-            <div class="swatches" id="color-swatches">
-              <div class="color-swatch active" data-color="#f0904a" style="background:#f0904a" title="Oranye"></div>
-              <div class="color-swatch" data-color="#4fc3dc" style="background:#4fc3dc" title="Cyan"></div>
-              <div class="color-swatch" data-color="#9b8afb" style="background:#9b8afb" title="Violet"></div>
-              <div class="color-swatch" data-color="#4cc38a" style="background:#4cc38a" title="Hijau"></div>
-              <div class="color-swatch" data-color="#e879a8" style="background:#e879a8" title="Pink"></div>
-              <div class="color-swatch" data-color="#e2b84a" style="background:#e2b84a" title="Kuning"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">Auto refresh</div>
-          <div class="control-group">
-            <div class="control-label">Interval refresh dashboard <span><span id="refresh-val">10</span>s</span></div>
-            <input type="range" class="slider" id="refresh-interval" min="3" max="60" step="1" value="10"
-              oninput="document.getElementById('refresh-val').textContent=this.value">
-          </div>
-          <button class="btn btn-full" onclick="saveSettings()"><i data-lucide="save"></i> Simpan</button>
-        </div>
-
-        <div class="card">
-          <div class="card-title">Informasi</div>
-          <div class="kv-list">
-            <div class="kv"><span>ScrcpyHub</span><span>v2.0</span></div>
-            <div class="kv"><span>scrcpy</span><span>3.3.4</span></div>
-            <div class="kv"><span>Server port</span><span>3007</span></div>
-            <div class="kv"><span>ADB path</span><span class="mono">../adb.exe</span></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">Virtual camera ScrcpyHub</div>
-          <div class="stack" style="gap:8px">
-            <button class="btn btn-full" onclick="registerWebcamDriver('install')">
-              <i data-lucide="shield-check"></i> Daftarkan ScrcpyHub Webcam
-            </button>
-            <button class="btn btn-full btn-danger" onclick="registerWebcamDriver('uninstall')">
-              <i data-lucide="trash-2"></i> Hapus ScrcpyHub Webcam
-            </button>
-            <p class="hint">Mendaftarkan "ScrcpyHub Webcam" ke Windows agar bisa dipilih langsung di Zoom atau Discord. Perlu hak Administrator.</p>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">ADB</div>
-          <div class="stack" style="gap:8px">
-            <button class="btn btn-full" onclick="api('/api/devices').then(d=>toast(d.devices.length+' device terhubung','info'))">
-              <i data-lucide="search"></i> Scan device
-            </button>
-            <button class="btn btn-full" onclick="api('/api/wireless/enable','POST').then(d=>toast('ADB wireless aktif','success'))">
-              <i data-lucide="wifi"></i> Aktifkan ADB wireless
-            </button>
-            <button class="btn btn-full btn-danger"
-              onclick="if(confirm('Kill ADB server?'))exec('adb kill-server')">
-              <i data-lucide="circle-x"></i> Kill ADB server
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-  </main>
+    </div>
+    <div class="preview-stage">
+      <button class="preview-nav-btn prev" id="preview-prev" onclick="stepFilePreview(-1)" title="Sebelumnya (←)"><i data-lucide="chevron-left"></i></button>
+      <div id="preview-body" class="preview-body"></div>
+      <button class="preview-nav-btn next" id="preview-next" onclick="stepFilePreview(1)" title="Berikutnya (→)"><i data-lucide="chevron-right"></i></button>
+    </div>
+  </div>
 </div>
 
 <div id="toast-container"></div>
-<script src="/js/i18n.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/webcam.js"></script>
+<script src="/js/stream-player.js"></script>
+<script src="/js/pcstream-ui.js"></script>
 </body>
 </html>

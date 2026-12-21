@@ -50,3 +50,13 @@ test('only this PC and the hub page may call the API', () => {
   assert.ok(!isAllowedOrigin('null', 3006));              // sandboxed iframe, file://
   assert.ok(!isAllowedOrigin('http://localhost:4000', 3006));
 });
+
+test('LAN mode adds only this PC\'s own addresses', () => {
+  const lan = ['192.168.1.20'];
+  assert.ok(isAllowedHost('192.168.1.20:3007', 3007, lan));
+  assert.ok(isAllowedOrigin('http://192.168.1.20:3007', 3007, lan)); // client.html opened from the phone
+  assert.ok(!isAllowedHost('192.168.1.99:3007', 3007, lan));
+  assert.ok(!isAllowedHost('evil.example:3007', 3007, lan));
+  assert.ok(!isAllowedOrigin('https://evil.example', 3007, lan));
+  assert.ok(!isAllowedHost('192.168.1.20:3007', 3007));               // off unless asked for
+});

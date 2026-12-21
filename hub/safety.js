@@ -31,13 +31,16 @@ function adbArgv(args, serial) {
 }
 
 // Only this PC may talk to the hub: Host stops DNS rebinding, Origin stops other
-// websites. Requests without Origin (address bar, <img>, OBS, curl) are allowed;
-// every cross-site POST and WebSocket from a browser carries one.
-function isAllowedHost(host, port) {
-  return [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`].includes(String(host || '').toLowerCase());
+// websites. Requests without Origin (address bar, <img>, OBS, curl, the phone app) are
+// allowed; every cross-site POST and WebSocket from a browser carries one.
+// extraHosts: this PC's own network addresses, only when the hub is opened to the LAN.
+const hostsFor = (port, extraHosts = []) =>
+  ['localhost', '127.0.0.1', '[::1]', ...extraHosts].map(h => `${h}:${port}`);
+function isAllowedHost(host, port, extraHosts) {
+  return hostsFor(port, extraHosts).includes(String(host || '').toLowerCase());
 }
-function isAllowedOrigin(origin, port) {
-  return origin === undefined || [`http://localhost:${port}`, `http://127.0.0.1:${port}`, `http://[::1]:${port}`].includes(origin);
+function isAllowedOrigin(origin, port, extraHosts) {
+  return origin === undefined || hostsFor(port, extraHosts).map(h => `http://${h}`).includes(origin);
 }
 
 module.exports = { SERIAL, PACKAGE, KEYCODE, HOST, isNetworkSerial, shQuote, adbArgv, isAllowedHost, isAllowedOrigin };
