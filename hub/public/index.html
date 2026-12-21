@@ -8,6 +8,8 @@
   <meta name="theme-color" content="#0b0b0d">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/theme-bench.css">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('hubTheme') || 'dark'; if (document.documentElement.dataset.theme === 'bench') document.write('<link id="bench-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap">'); // before first paint, no flash; Bench fonts only when used</script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
 </head>
 <body>
@@ -153,7 +155,7 @@
                 <span class="device-dot" id="hero-dot" style="width:6px;height:6px"></span>
                 <span id="sidebar-model">Tidak ada device</span>
                 <span style="color:var(--text-muted)">·</span>
-                <span id="sidebar-battery" style="color:var(--text-dim);font-family:'JetBrains Mono',monospace">—</span>
+                <span id="sidebar-battery" style="color:var(--text-dim);font-family:var(--font-mono)">—</span>
               </div>
               <div class="bento-top-pills">
                 <button class="bento-mode-pill" onclick="navigateToSection('launcher')"><i data-lucide="monitor-smartphone"></i> Mirror</button>
@@ -312,7 +314,7 @@
           <div class="bento-system-tile">
             <div class="bento-tile-head">
               <span class="bento-pill-tag" style="padding:4px 12px;font-size:11px">System &amp; Display</span>
-              <span style="font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace" id="dash-display-res">—</span>
+              <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)" id="dash-display-res">—</span>
             </div>
 
             <div class="bento-spec-list">
@@ -632,7 +634,7 @@
             <div id="pcs-preview-wrap" style="display:none;border:1px solid var(--border-hi);border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;position:relative">
               <canvas id="pcs-preview-canvas" aria-label="PC stream preview" style="width:100%;height:100%;object-fit:contain;display:none"></canvas>
               <video id="pcs-preview-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:contain;display:none"></video>
-              <div id="pcs-preview-hud" style="position:absolute;bottom:12px;left:12px;background:var(--surface-recess);padding:4px 12px;border-radius:999px;font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:500;color:var(--text-dim);border:1px solid var(--border)">Menghubungkan…</div>
+              <div id="pcs-preview-hud" style="position:absolute;bottom:12px;left:12px;background:var(--surface-recess);padding:4px 12px;border-radius:999px;font-size:11px;font-family:var(--font-mono);font-weight:500;color:var(--text-dim);border:1px solid var(--border)">Menghubungkan…</div>
             </div>
 
             <div class="cmd-box">
@@ -907,8 +909,8 @@
             <div class="card-title"><i data-lucide="power"></i> Reboot &amp; Power Menu</div>
             <div style="display:flex;flex-direction:column;gap:12px">
               <button class="btn btn-full" onclick="rebootDevice('normal')"><i data-lucide="refresh-cw"></i> Reboot Normal</button>
-              <button class="btn btn-full" style="background:rgba(251,191,36,0.14);border-color:rgba(251,191,36,0.45);color:var(--orange)" onclick="rebootDevice('recovery')"><i data-lucide="shield"></i> Reboot to Recovery</button>
-              <button class="btn btn-full" style="background:rgba(248,113,113,0.14);border-color:rgba(248,113,113,0.45);color:var(--red)" onclick="rebootDevice('bootloader')"><i data-lucide="cpu"></i> Reboot to Fastboot</button>
+              <button class="btn btn-full" style="background:rgba(var(--orange-rgb), 0.14);border-color:rgba(var(--orange-rgb), 0.45);color:var(--orange)" onclick="rebootDevice('recovery')"><i data-lucide="shield"></i> Reboot to Recovery</button>
+              <button class="btn btn-full" style="background:rgba(var(--red-rgb), 0.14);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)" onclick="rebootDevice('bootloader')"><i data-lucide="cpu"></i> Reboot to Fastboot</button>
             </div>
           </div>
         </div>
@@ -1277,7 +1279,7 @@
           </div>
         </div>
 
-        <div class="card" style="border-color:rgba(251,191,36,0.35);background:rgba(251,191,36,0.08)">
+        <div class="card" style="border-color:rgba(var(--orange-rgb), 0.35);background:rgba(var(--orange-rgb), 0.08)">
           <div style="display:flex;gap:12px;align-items:flex-start">
             <i data-lucide="info" style="color:var(--orange);flex-shrink:0;margin-top:2px;width:18px;height:18px"></i>
             <div>
@@ -1332,7 +1334,7 @@
 
         <div class="toolbar-glass">
           <button class="btn" id="btn-fm-back" onclick="navigateBack()" style="padding:8px 12px" title="Kembali"><i data-lucide="arrow-left"></i></button>
-          <div id="fm-breadcrumb" style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--text);background:var(--surface-recess);padding:8px 16px;border-radius:11px;border:1px solid var(--border)">/sdcard</div>
+          <div id="fm-breadcrumb" style="flex:1;font-family:var(--font-mono);font-size:12.5px;color:var(--text);background:var(--surface-recess);padding:8px 16px;border-radius:11px;border:1px solid var(--border)">/sdcard</div>
           <div style="display:flex;gap:4px;background:var(--surface-recess);padding:3px;border-radius:999px;border:1px solid var(--border)">
             <button class="fm-view-btn active" id="btn-fm-list" onclick="setFileViewMode('list')" title="List View"><i data-lucide="list"></i></button>
             <button class="fm-view-btn" id="btn-fm-grid" onclick="setFileViewMode('grid')" title="Gallery Grid View"><i data-lucide="layout-grid"></i></button>
@@ -1377,7 +1379,7 @@
           </select>
           <input type="text" class="input-field" id="logcat-filter-tag" placeholder="Filter tag (misal: ActivityManager)" style="flex:1;min-width:180px">
           <button class="btn-crimson" style="padding:8px 16px;font-size:12.5px" id="btn-logcat-toggle" onclick="toggleLogcat()"><i data-lucide="play"></i> Start</button>
-          <button class="btn" onclick="clearLogcat()" style="background:rgba(248,113,113,0.16);border-color:rgba(248,113,113,0.45);color:var(--red)"><i data-lucide="trash-2"></i> Clear</button>
+          <button class="btn" onclick="clearLogcat()" style="background:rgba(var(--red-rgb), 0.16);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)"><i data-lucide="trash-2"></i> Clear</button>
           <button class="btn" onclick="downloadLog()" title="Export Log"><i data-lucide="download"></i> Export</button>
         </div>
 
@@ -1482,7 +1484,7 @@
                 <div class="step-row" id="sw-step-3"><span class="step-num">3</span><span>Hubungkan ADB Wi-Fi otomatis — setelah ini kabel USB aman dicabut</span></div>
               </div>
               <div id="wireless-ip-result" style="margin-top:16px;display:none">
-                <div style="background:rgba(74,222,128,0.14);border:1px solid rgba(74,222,128,0.4);border-radius:12px;padding:12px;font-family:'Fira Code',monospace;font-size:12.5px">
+                <div style="background:rgba(var(--green-rgb), 0.14);border:1px solid rgba(var(--green-rgb), 0.4);border-radius:12px;padding:12px;font-family:var(--font-mono);font-size:12.5px">
                   Terhubung Wi-Fi: <strong id="wireless-ip-text" style="color:var(--green)">—</strong>
                 </div>
               </div>
@@ -1546,7 +1548,7 @@
               <input type="hidden" id="connect-port" value="5555">
               <div style="display:flex;gap:12px">
                 <button class="btn-crimson" style="flex:1" onclick="connectWireless()"><i data-lucide="plug"></i> Connect</button>
-                <button class="btn" onclick="disconnectWireless()" style="background:rgba(248,113,113,0.16);border-color:rgba(248,113,113,0.45);color:var(--red)" title="Putuskan semua Wi-Fi ADB"><i data-lucide="unplug"></i> Disconnect All</button>
+                <button class="btn" onclick="disconnectWireless()" style="background:rgba(var(--red-rgb), 0.16);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)" title="Putuskan semua Wi-Fi ADB"><i data-lucide="unplug"></i> Disconnect All</button>
               </div>
             </div>
 
@@ -1617,15 +1619,22 @@
         <div class="section-header">
           <div>
             <div class="section-title">Settings</div>
-            <div class="section-sub">Konfigurasi tampilan Monochrome Bento Studio, refresh interval, driver, dan ADB server</div>
+            <div class="section-sub">Konfigurasi tema, warna aksen, refresh interval, driver, dan ADB server</div>
           </div>
         </div>
 
         <div class="dash-grid">
           <div class="card">
             <div class="card-title"><i data-lucide="sparkles"></i> Tampilan &amp; Accent Color</div>
+            <div class="control-group">
+              <label class="input-label" for="theme-select">Tema</label>
+              <select class="input-field" id="theme-select" onchange="applyTheme(this.value)">
+                <option value="dark">Monochrome Bento (default)</option>
+                <option value="bench">Bench: meja servis HP</option>
+              </select>
+            </div>
             <div class="control-group" style="margin-bottom:0">
-              <label class="input-label">Pilih Warna Aksen (Tactile Surface)</label>
+              <label class="input-label">Warna aksen (tema Monochrome)</label>
               <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px" id="color-swatches">
                 <div class="color-swatch active" data-color="#f4f4f5" style="background:#f4f4f5" title="Chalk White (Default)"></div>
                 <div class="color-swatch" data-color="#d4d4d8" style="background:#d4d4d8" title="Brushed Aluminum"></div>
@@ -1650,10 +1659,10 @@
           <div class="card">
             <div class="card-title"><i data-lucide="info"></i> Informasi Aplikasi</div>
             <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;color:var(--text-muted)">
-              <div style="display:flex;justify-content:space-between"><span>Versi ScrcpyHub</span><span style="color:var(--text);font-weight:600">v3.0 Monochrome Bento</span></div>
+              <div style="display:flex;justify-content:space-between"><span>Versi ScrcpyHub</span><span style="color:var(--text);font-weight:600">v3.0</span></div>
               <div style="display:flex;justify-content:space-between"><span>Versi scrcpy</span><span style="color:var(--cyan);font-weight:600">3.3.4</span></div>
               <div style="display:flex;justify-content:space-between"><span>Server port</span><span style="color:var(--text);font-weight:600">3007</span></div>
-              <div style="display:flex;justify-content:space-between"><span>ADB Path</span><span style="color:var(--text-dim);font-family:'JetBrains Mono',monospace;font-size:11.5px">bin/scrcpy/adb.exe</span></div>
+              <div style="display:flex;justify-content:space-between"><span>ADB Path</span><span style="color:var(--text-dim);font-family:var(--font-mono);font-size:11.5px">bin/scrcpy/adb.exe</span></div>
             </div>
           </div>
 
@@ -1663,7 +1672,7 @@
               <button class="btn btn-full success" onclick="registerWebcamDriver('install')">
                 <i data-lucide="shield-check"></i> Register ScrcpyHub Webcam
               </button>
-              <button class="btn btn-full" style="background:rgba(248,113,113,0.14);border-color:rgba(248,113,113,0.45);color:var(--red)" onclick="registerWebcamDriver('uninstall')">
+              <button class="btn btn-full" style="background:rgba(var(--red-rgb), 0.14);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)" onclick="registerWebcamDriver('uninstall')">
                 <i data-lucide="trash-2"></i> Unregister ScrcpyHub Webcam
               </button>
               <p style="font-size:11px;color:var(--text-muted)">
@@ -1681,7 +1690,7 @@
               <button class="btn btn-full" onclick="api('/api/wireless/enable','POST').then(d=>toast('ADB Wireless enabled','success'))">
                 <i data-lucide="wifi"></i> Enable ADB Wireless
               </button>
-              <button class="btn btn-full" style="background:rgba(248,113,113,0.14);border-color:rgba(248,113,113,0.45);color:var(--red)"
+              <button class="btn btn-full" style="background:rgba(var(--red-rgb), 0.14);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)"
                 onclick="if(confirm('Kill ADB server?'))api('/api/adb/kill','POST').catch(()=>toast('ADB server stop requested','info'))">
                 <i data-lucide="x-circle"></i> Kill ADB Server
               </button>
@@ -1701,7 +1710,7 @@
       <div style="min-width:0;display:flex;align-items:center;gap:12px">
         <span class="bento-pill-tag" id="preview-counter">1 / 1</span>
         <strong id="preview-filename" style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Preview</strong>
-        <span id="preview-size" style="font-size:11.5px;color:var(--text-muted);font-family:'JetBrains Mono',monospace"></span>
+        <span id="preview-size" style="font-size:11.5px;color:var(--text-muted);font-family:var(--font-mono)"></span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
         <button class="btn-glass" style="padding:8px 12px;font-size:12px" id="preview-btn-dl" onclick="previewDownloadCurrent()"><i data-lucide="download"></i> Download</button>

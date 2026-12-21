@@ -408,7 +408,7 @@ async function toggleRecord() {
       isRecording = true;
       btn.innerHTML = '<i data-lucide="square"></i> Stop Rec';
       btn.style.color = 'var(--red)';
-      btn.style.borderColor = 'rgba(248,113,113,0.4)';
+      btn.style.borderColor = 'rgba(var(--red-rgb), 0.4)';
       document.getElementById('rec-indicator').style.display = 'block';
       toast('Recording dimulai', 'info');
       lucide.createIcons();
@@ -941,7 +941,7 @@ function toggleLogcat() {
       ws.send(JSON.stringify({ type: 'logcat_start', filter: level }));
       logcatActive = true;
       btn.innerHTML = '<i data-lucide="square"></i> Stop';
-      btn.style.borderColor = 'rgba(248,113,113,0.3)'; btn.style.color = 'var(--red)';
+      btn.style.borderColor = 'rgba(var(--red-rgb), 0.3)'; btn.style.color = 'var(--red)';
       lucide.createIcons();
     }
   } else {
@@ -1071,10 +1071,10 @@ function renderDetectedDevices(allDevices = []) {
     const isWifi = d.type === 'wifi';
     const cardCls = d.state === 'unauthorized' ? 'is-warn' : d.state === 'offline' ? 'is-offline' : (isSelected ? 'is-selected' : '');
     const stateBadge = d.state === 'device'
-      ? `<span class="mini-tag" style="background:rgba(74,222,128,0.18);color:var(--green)">${isWifi ? 'Wi-Fi Ready' : 'USB Ready'}</span>`
+      ? `<span class="mini-tag" style="background:rgba(var(--green-rgb), 0.18);color:var(--green)">${isWifi ? 'Wi-Fi Ready' : 'USB Ready'}</span>`
       : d.state === 'unauthorized'
-        ? `<span class="mini-tag" style="background:rgba(251,191,36,0.2);color:var(--orange)">Perlu Izin di HP</span>`
-        : `<span class="mini-tag" style="background:rgba(248,113,113,0.2);color:var(--red)">${d.state}</span>`;
+        ? `<span class="mini-tag" style="background:rgba(var(--orange-rgb), 0.2);color:var(--orange)">Perlu Izin di HP</span>`
+        : `<span class="mini-tag" style="background:rgba(var(--red-rgb), 0.2);color:var(--red)">${d.state}</span>`;
 
     let actionsHtml = '';
     if (d.state === 'device') {
@@ -1100,7 +1100,7 @@ function renderDetectedDevices(allDevices = []) {
           </div>
           <div style="min-width:0;flex:1">
             <strong style="display:block;font-size:13.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.model || d.serial)}</strong>
-            <span style="font-size:11px;color:var(--text-muted);font-family:'Fira Code',monospace">${esc(d.serial)}</span>
+            <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">${esc(d.serial)}</span>
           </div>
           ${stateBadge}
         </div>
@@ -1170,7 +1170,7 @@ async function discoverMdnsDevices(silent = false) {
       chips.push(`<button class="mdns-chip" onclick="fillPairingTarget('${p.address}')"><i data-lucide="key-round"></i> Pair: ${p.address}</button>`);
     });
     connect.forEach(c => {
-      chips.push(`<button class="mdns-chip" style="border-color:rgba(74,222,128,0.45);background:rgba(74,222,128,0.14)" onclick="connectWireless('${c.address}')"><i data-lucide="wifi"></i> Connect: ${c.address}</button>`);
+      chips.push(`<button class="mdns-chip" style="border-color:rgba(var(--green-rgb), 0.45);background:rgba(var(--green-rgb), 0.14)" onclick="connectWireless('${c.address}')"><i data-lucide="wifi"></i> Connect: ${c.address}</button>`);
     });
     box.innerHTML = chips.join('');
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -1274,9 +1274,9 @@ async function loadSavedWifiDevices() {
         <span class="saved-file-icon"><i data-lucide="wifi"></i></span>
         <div style="flex:1;min-width:0">
           <div style="font-weight:600;color:#fff;font-size:12.5px">${esc(d.model || 'Android Device')}</div>
-          <div style="font-size:11px;color:var(--text-muted);font-family:'Fira Code',monospace">${esc(d.address)}</div>
+          <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">${esc(d.address)}</div>
         </div>
-        <button class="app-action-btn" style="background:rgba(74,222,128,0.16);border-color:rgba(74,222,128,0.45);color:var(--green)" onclick="connectWireless('${d.address}')"><i data-lucide="plug"></i> Connect</button>
+        <button class="app-action-btn" style="background:rgba(var(--green-rgb), 0.16);border-color:rgba(var(--green-rgb), 0.45);color:var(--green)" onclick="connectWireless('${d.address}')"><i data-lucide="plug"></i> Connect</button>
         <button class="app-action-btn danger" onclick="deleteSavedWifiDevice('${encodeURIComponent(d.address)}')" title="Hapus"><i data-lucide="trash-2"></i></button>
       </div>
     `).join('');
@@ -1588,7 +1588,7 @@ function renderRamProcesses() {
     const pct = Math.max(4, Math.round((p.mb / maxMb) * 100));
     const barColor = p.isUserApp ? 'var(--accent-hi)' : 'var(--text-muted)';
     const tag = p.isForeground
-      ? '<span class="mini-tag" style="background:rgba(74,222,128,0.18);color:var(--green)">Foreground</span>'
+      ? '<span class="mini-tag" style="background:rgba(var(--green-rgb), 0.18);color:var(--green)">Foreground</span>'
       : p.isUserApp
         ? '<span class="mini-tag" style="background:rgba(var(--accent-rgb),0.22);color:var(--red)">User App</span>'
         : '<span class="mini-tag">System</span>';
@@ -1602,7 +1602,7 @@ function renderRamProcesses() {
         <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px">PID ${p.pid || '—'}${p.detail ? ' · ' + p.detail : ''}</div>
       </div>
       <div class="ram-mini-bar"><div class="ram-mini-fill" style="width:${pct}%;background:${barColor}"></div></div>
-      <div style="font-family:'Fira Code',monospace;font-size:12.5px;font-weight:600;color:#fff;text-align:right">${fmtMb(p.mb)}</div>
+      <div style="font-family:var(--font-mono);font-size:12.5px;font-weight:600;color:#fff;text-align:right">${fmtMb(p.mb)}</div>
       <div style="text-align:right"></div>
     `;
     const actCell = row.lastElementChild;
@@ -1715,12 +1715,35 @@ async function loadSettings() {
     const s = await api('/api/settings');
     document.getElementById('refresh-interval').value = s.refreshInterval || 10;
     document.getElementById('refresh-val').textContent = s.refreshInterval || 10;
-    if (s.accentColor) applyAccentColor(s.accentColor, false);
+    applyTheme(s.theme, false, s.accentColor);
   } catch {}
 }
 
+const THEMES = ['dark', 'bench'];
+const DEFAULT_ACCENT = '#f4f4f5';
+const BENCH_FONTS = 'https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap';
+// Accent swatches tint the Monochrome theme only; Bench keeps its own bone white and Kapton amber
+function applyTheme(theme, save = true, accent = currentAccent) {
+  const t = THEMES.includes(theme) ? theme : 'dark';
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('hubTheme', t);
+  if (t === 'bench' && !document.getElementById('bench-fonts')) {
+    document.head.insertAdjacentHTML('beforeend', `<link id="bench-fonts" rel="stylesheet" href="${BENCH_FONTS}">`);
+  }
+  const select = document.getElementById('theme-select');
+  if (select) select.value = t;
+  ['--accent', '--accent-hi', '--accent-rgb', '--accent-ink'].forEach(p => document.documentElement.style.removeProperty(p));
+  applyAccentColor(accent, false);
+  if (save) api('/api/settings', 'POST', { theme: t }).catch(() => {});
+}
+
+let currentAccent = DEFAULT_ACCENT;
 function applyAccentColor(color, save = true) {
-  const safeColor = color || '#f4f4f5';
+  const safeColor = /^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_ACCENT;
+  currentAccent = safeColor;
+  document.querySelectorAll('.color-swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.color === safeColor));
+  if (save) api('/api/settings', 'POST', { accentColor: safeColor }).catch(()=>{});
+  if (document.documentElement.dataset.theme === 'bench') return; // saved for Monochrome, not shown in Bench
   const hex = safeColor.replace('#', '');
   const r = parseInt(hex.substring(0, 2), 16);
   const g = parseInt(hex.substring(2, 4), 16);
@@ -1734,8 +1757,6 @@ function applyAccentColor(color, save = true) {
   document.documentElement.style.setProperty('--accent-hi', safeColor);
   document.documentElement.style.setProperty('--accent-rgb', `${rr}, ${gg}, ${bb}`);
   document.documentElement.style.setProperty('--accent-ink', ink);
-  document.querySelectorAll('.color-swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.color === safeColor));
-  if (save) api('/api/settings', 'POST', { accentColor: safeColor }).catch(()=>{});
 }
 
 /* ── Liquid Studio Extras (Presets, Fix Tabs, Global Search, Live Clock) ── */
@@ -1921,7 +1942,7 @@ window.addEventListener('load', async () => {
   setupDashboardAutoRefresh(10);
   try {
     const s = await api('/api/settings');
-    if (s.accentColor) applyAccentColor(s.accentColor, false);
+    applyTheme(s.theme, false, s.accentColor);
     setupDashboardAutoRefresh(s.refreshInterval || 10);
   } catch {}
 });

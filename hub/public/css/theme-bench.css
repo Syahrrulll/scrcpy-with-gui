@@ -1,0 +1,112 @@
+/* ScrcpyHub theme "Bench": a phone repair bench. Dark ESD mat, Kapton amber,
+   silkscreen labels. Picked in Settings; html[data-theme="bench"] turns it on.
+   Everything else comes from style.css through its tokens. */
+
+html[data-theme="bench"] {
+  /* ESD mat: neutrals tinted slightly green, solid, no glass */
+  --bg:             #0f1412;
+  --shell:          #141a18;
+  --surface:        #18201d;
+  --surface-hover:  #1e2724;
+  --surface-2:      #212a27;
+  --surface-3:      #2a3430;
+  --surface-recess: #0c100e;
+
+  /* buttons are bone white with dark ink; Kapton amber is kept for the few
+     things that are selected or matter most, so it stays rare */
+  --accent:         #dfe5e1;
+  --accent-hi:      #eef2ef;
+  --accent-rgb:     223, 229, 225;
+  --accent-ink:     #121715;
+  --kapton:         #e3a64b;
+  --kapton-rgb:     227, 166, 75;
+  --kapton-ink:     #1b1307;
+
+  --border:         rgba(214, 232, 223, 0.09);
+  --border-hi:      rgba(214, 232, 223, 0.17);
+  --border-strong:  rgba(214, 232, 223, 0.30);
+  --glass-blur:     none;
+  --glass-shadow:   inset 0 1px 0 rgba(214, 232, 223, 0.04);
+  --glass-sheen:    none;
+
+  --text:           #e7ece9;
+  --text-dim:       #aab4af;
+  --text-muted:     #85908b;
+
+  --green:          #72cf92;
+  --red:            #e8735f;
+  --orange:         #b39b6b;
+  --cyan:           #b5cdc3;
+  --violet:         #c2cbc7;
+  --green-rgb:      114, 207, 146;
+  --red-rgb:        232, 115, 95;
+  --orange-rgb:     179, 155, 107;
+
+  /* tighter corners: machined parts, not pebbles */
+  --r-shell:        16px;
+  --r-tile:         12px;
+  --r-inner:        8px;
+  --r-ctrl:         8px;
+  --r-pill:         6px;
+
+  --font-ui:        'Hanken Grotesk', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono:      'Martian Mono', 'Cascadia Mono', Consolas, monospace;
+
+  background: var(--bg);
+}
+
+html[data-theme="bench"] .ambient-bg { display: none; }
+html[data-theme="bench"] body { font-size: 14px; }
+
+/* figures read like a multimeter: mono, tabular, slightly smaller */
+html[data-theme="bench"] .bento-device-clock,
+html[data-theme="bench"] .bento-device-hud-val,
+html[data-theme="bench"] .ram-stat-val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+html[data-theme="bench"] .bento-device-clock { font-size: 26px; font-weight: 500; }
+
+/* selection and the one highlighted row: amber, flat, no glow */
+html[data-theme="bench"] .nav-item.active { background: var(--surface-2); border-color: var(--kapton); color: var(--kapton); box-shadow: none; }
+html[data-theme="bench"] .telemetry-row.is-highlighted,
+html[data-theme="bench"] .telemetry-row.is-highlighted:hover { background: var(--kapton); border-color: var(--kapton); color: var(--kapton-ink); box-shadow: none; }
+html[data-theme="bench"] .btn-crimson,
+html[data-theme="bench"] .btn-launch { border-radius: var(--r-ctrl); }
+
+/* the phone on the mat, with a strip of Kapton holding it down */
+html[data-theme="bench"] .bento-device-wire { border-radius: 20px; border-color: var(--border-strong); background: #0a0d0c; }
+html[data-theme="bench"] .bento-device-wire::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  right: -20px;
+  width: 72px;
+  height: 16px;
+  background: rgba(var(--kapton-rgb), 0.55);
+  transform: rotate(38deg);
+  pointer-events: none;
+}
+
+/* signature: silkscreen designators beside each page title, like the labels on a board */
+html[data-theme="bench"] .section-title::before,
+html[data-theme="bench"] .telemetry-head h3::before {
+  display: inline-block;
+  margin-right: 12px;
+  padding: 2px 8px;
+  border: 1px solid rgba(var(--kapton-rgb), 0.55);
+  border-radius: 4px;
+  color: var(--kapton);
+  font: 500 11px/1.4 var(--font-mono);
+  vertical-align: 4px;
+}
+html[data-theme="bench"] .telemetry-head h3::before { content: 'U1'; vertical-align: 1px; margin-right: 8px; }
+html[data-theme="bench"] #section-launcher   .section-title::before { content: 'J1'; }
+html[data-theme="bench"] #section-pcstream   .section-title::before { content: 'J2'; }
+html[data-theme="bench"] #section-webcam     .section-title::before { content: 'CAM1'; }
+html[data-theme="bench"] #section-toolbox    .section-title::before { content: 'SW1'; }
+html[data-theme="bench"] #section-ram        .section-title::before { content: 'U2'; }
+html[data-theme="bench"] #section-fixcenter  .section-title::before { content: 'F1'; }
+html[data-theme="bench"] #section-apps       .section-title::before { content: 'U3'; }
+html[data-theme="bench"] #section-files      .section-title::before { content: 'U4'; }
+html[data-theme="bench"] #section-logcat     .section-title::before { content: 'TP1'; }
+html[data-theme="bench"] #section-wireless   .section-title::before { content: 'ANT1'; }
+html[data-theme="bench"] #section-terminal   .section-title::before { content: 'J3'; }
+html[data-theme="bench"] #section-settings   .section-title::before { content: 'SW2'; }
