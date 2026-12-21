@@ -1,33 +1,39 @@
 const express = require('express');
-const { exec, spawn, execSync } = require('child_process');
+const { exec, execFile, spawn, execSync } = require('child_process');
 const path = require('path');
-const { shell } = process.platform === 'win32' ? { shell: 'cmd.exe' } : { shell: '/bin/sh' };
 const os = require('os');
 
-function getTempMkvPath() {
-  const tmpDir = os.tmpdir();
-  return path.join(tmpDir, `scrcpy_webcam_${Date.now()}.mkv`);
-}
 const fs = require('fs');
 const net = require('net');
 const crypto = require('crypto');
 const http = require('http');
 const WebSocket = require('ws');
 const OBSWebSocket = require('obs-websocket-js').default;
-const virtualcamManager = require('./virtualcam-manager');
 const { UnifiedStreamEngine } = require('./stream-engine');
+const { parseFileList, parseBattery } = require('./parse');
+const { SERIAL, PACKAGE, KEYCODE, HOST, shQuote, adbArgv, isAllowedHost, isAllowedOrigin } = require('./safety');
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
-
-const PORT = 3000;
+const PORT = Number(process.env.SCRCPYHUB_PORT) || 3000; // set SCRCPYHUB_PORT when 3000 is taken
+const PHONE_APP_PORT = 3000; // what the mobile app dials over USB; adb reverse maps it to PORT
+// This PC only by default. SCRCPYHUB_LAN=1 also opens it to the Wi-Fi, for the phone app
+// without USB: then anyone on that network can control this PC and the phone.
+const LAN = process.env.SCRCPYHUB_LAN === '1';
+const lanHosts = () => LAN ? Object.values(os.networkInterfaces()).flat().filter(n => n && n.family === 'IPv4' && !n.internal).map(n => n.address) : [];
+const wss = new WebSocket.Server({
+  server,
+  // Other websites may not open the phone shell, logcat or PC input
+  verifyClient: ({ origin, req }) => isAllowedHost(req.headers.host, PORT, lanHosts()) && isAllowedOrigin(origin, PORT, lanHosts())
+});
 const BIN_SCRCPY = path.join(__dirname, '..', 'bin', 'scrcpy');
 const BIN_FFMPEG = path.join(__dirname, '..', 'bin', 'ffmpeg');
 const BIN_VCAM   = path.join(__dirname, '..', 'bin', 'vcam');
 const ADB = path.join(BIN_SCRCPY, 'adb.exe').replace(/\\/g, '/');
 const SCRCPY = path.join(BIN_SCRCPY, 'scrcpy.exe').replace(/\\/g, '/');
 let webcamClients = [];
+let defaultVcamMethod = 'obs-automation'; // 'obs-automation' | 'obs-driver' | 'preview-only', set from the Webcam page
+const WEBCAM_MAX_BACKLOG = 8 * 1024 * 1024; // bytes waiting for one preview viewer
 
 function resolveFfmpegPath() {
   const candidates = [
@@ -60,7 +66,9 @@ let obsConnected = false;
 
 function loadOBSConfig() {
   try {
-    return JSON.parse(fs.readFileSync(OBS_CONFIG_FILE, 'utf8'));
+    const cfg = JSON.parse(fs.readFileSync(OBS_CONFIG_FILE, 'utf8'));
+    cfg.sourceUrl ||= `http://localhost:${PORT}/api/webcam/preview.mjpg`;
+    return cfg;
   } catch {
     return {
       host: 'localhost',
@@ -68,7 +76,7 @@ function loadOBSConfig() {
       password: '',
       sceneName: 'ScrcpyHub Webcam',
       sourceName: 'ScrcpyHub Stream',
-      sourceUrl: 'http://localhost:3000/api/webcam/preview.mjpg'
+      sourceUrl: `http://localhost:${PORT}/api/webcam/preview.mjpg`
     };
   }
 }
@@ -112,7 +120,19 @@ async function launchOBS() {
   });
 }
 
+// Only pages served by this hub may call it (see safety.js)
+app.use((req, res, next) => {
+  if (isAllowedHost(req.headers.host, PORT, lanHosts()) && isAllowedOrigin(req.headers.origin, PORT, lanHosts())) return next();
+  res.status(403).json({ error: 'Forbidden' });
+});
 app.use(express.json());
+app.use((req, res, next) => { req.body ??= {}; next(); }); // Express 5 leaves it undefined without a JSON body
+// Every route passes serial straight to adb or scrcpy: reject anything that is not a device serial
+app.use((req, res, next) => {
+  const bad = [req.body.serial, req.body.deviceSerial, req.query.serial, req.headers['x-serial']].some(v => v != null && v !== '' && !SERIAL.test(String(v)));
+  if (bad) return res.status(400).json({ error: 'Invalid device serial' });
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ── Favicon ───────────────────────────────────────────────────────────────────
@@ -145,11 +165,14 @@ function upsertSavedDevice({ ip, port = 5555, model = 'Android Device', method =
 
 function adb(args, timeoutMs = 10000, serial = null) {
   return new Promise((resolve, reject) => {
-    const cmd = serial ? `"${ADB}" -s ${serial} ${args}` : `"${ADB}" ${args}`;
-    exec(cmd, { timeout: timeoutMs }, (err, stdout, stderr) => {
+    let argv;
+    try { argv = adbArgv(args, serial); } catch (e) { return reject(e.message); }
+    // execFile: Windows never parses these values; see safety.js
+    execFile(ADB, argv, { timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       const out = (stdout || '').trim();
       const errTxt = (stderr || '').trim();
-      if (err && !out) return reject(errTxt || err.message);
+      // a timeout or overflow leaves partial output: report it instead of using it
+      if (err && (!out || err.killed || err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')) return reject(errTxt || err.message);
       resolve(out || errTxt);
     });
   });
@@ -243,12 +266,8 @@ app.get('/api/device/cameras', async (req, res) => {
     const serial = req.query.serial || null;
     if (!serial) return res.status(400).json({ error: 'No device selected', cameras: [] });
     // Use scrcpy --list-cameras to get available cameras
-    const scrcpyCmd = serial 
-      ? `"${SCRCPY}" --serial ${serial} --list-cameras`
-      : `"${SCRCPY}" --list-cameras`;
-      
     const raw = await new Promise((resolve) => {
-      exec(scrcpyCmd, (err, stdout, stderr) => {
+      execFile(SCRCPY, ['--serial', serial, '--list-cameras'], { timeout: 10000 }, (err, stdout, stderr) => {
         resolve((stdout || '') + '\n' + (stderr || ''));
       });
     });
@@ -311,15 +330,7 @@ app.get('/api/device/info', async (req, res) => {
     const resolvedBrand = (brand && brand.trim()) ? brand.charAt(0).toUpperCase() + brand.slice(1) : 'Android';
 
     // Parse Battery Level & Charging Status — robust for Sony
-    let batteryLevel = 0;
-    let isCharging = false;
-    const levelMatch = batteryRaw.match(/level:\s*(\d+)/i);
-    if (levelMatch) batteryLevel = parseInt(levelMatch[1]);
-    // Sony sometimes uses different charging field format
-    isCharging = batteryRaw.toLowerCase().includes('usb powered: true') ||
-                 batteryRaw.toLowerCase().includes('ac powered: true') ||
-                 batteryRaw.toLowerCase().includes('wireless powered: true') ||
-                 batteryRaw.toLowerCase().includes('charge counter') && batteryRaw.includes('status: 2');
+    const { level: batteryLevel, charging: isCharging } = parseBattery(batteryRaw); // same rule as the top bar
 
     // Parse RAM Info
     let totalRamKB = 0;
@@ -507,7 +518,7 @@ app.post('/api/action/screenshot', async (req, res) => {
     const desktopPath = path.join(os.homedir(), 'Desktop');
     const local = path.join(desktopPath, `screenshot_${ts}.png`);
     await adb(`shell screencap -p ${remote}`, 10000, serial);
-    await adb(`pull ${remote} "${local}"`, 10000, serial);
+    await adb(['pull', remote, local], 30000, serial);
     await adb(`shell rm ${remote}`, 10000, serial);
     res.json({ success: true, path: local, folder: desktopPath, filename: `screenshot_${ts}.png` });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
@@ -525,7 +536,8 @@ app.post('/api/action/brightness', async (req, res) => {
 
 app.post('/api/action/volume', async (req, res) => {
   const serial = req.body.serial || null;
-  const stream = req.body.stream !== undefined ? req.body.stream : 3;
+  const stream = req.body.stream !== undefined ? Number(req.body.stream) : 3;
+  if (!Number.isInteger(stream) || stream < 0 || stream > 20) return res.status(400).json({ error: 'Invalid stream' });
   const rawVal = req.body.value !== undefined ? Number(req.body.value) : 5;
   const value = Math.max(0, Math.min(30, Number.isFinite(rawVal) ? Math.round(rawVal) : 5));
   try {
@@ -904,6 +916,7 @@ app.post('/api/action/max-brightness', async (req, res) => {
 app.post('/api/action/reboot', async (req, res) => {
   const { mode } = req.body;
   const serial = req.body.serial || req.query.serial || null;
+  if (!['normal', 'recovery', 'bootloader', 'fastboot', 'sideload'].includes(mode)) return res.status(400).json({ error: 'Invalid reboot mode' });
   try {
     if (mode === 'normal') await adb('reboot', 10000, serial);
     else await adb(`reboot ${mode}`, 10000, serial);
@@ -914,6 +927,7 @@ app.post('/api/action/reboot', async (req, res) => {
 app.post('/api/action/keyevent', async (req, res) => {
   const { key } = req.body;
   const serial = req.body.serial || req.query.serial || null;
+  if (!KEYCODE.test(String(key))) return res.status(400).json({ error: 'Invalid key' });
   try { await adb(`shell input keyevent ${key}`, 10000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
@@ -923,13 +937,7 @@ app.post('/api/action/text', async (req, res) => {
   const serial = req.body.serial || req.query.serial || null;
   if (!text) return res.status(400).json({ error: 'Text is empty' });
   try {
-    const escaped = String(text)
-      .replace(/\\/g, '\\\\')
-      .replace(/"/g, '\\"')
-      .replace(/\$/g, '\\$')
-      .replace(/`/g, '\\`')
-      .replace(/ /g, '%s');
-    await adb(`shell input text "${escaped}"`, 10000, serial);
+    await adb(`shell input text ${shQuote(String(text).replace(/ /g, '%s'))}`, 10000, serial);
     res.json({ success: true });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
@@ -942,9 +950,7 @@ app.post('/api/action/record/start', async (req, res) => {
   const ts = Date.now();
   const remote = `/sdcard/scrcpyhub_rec_${ts}.mp4`;
   try {
-    const spawnArgs = serial
-      ? ['-s', serial, 'shell', 'screenrecord', '--bit-rate', '4M', remote]
-      : ['shell', 'screenrecord', '--bit-rate', '4M', remote];
+    const spawnArgs = adbArgv(['shell', 'screenrecord', '--bit-rate', '4M', remote], serial);
     recordProcess = { ts, remote, serial, proc: spawn(ADB, spawnArgs) };
     res.json({ success: true, remote });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
@@ -961,7 +967,7 @@ app.post('/api/action/record/stop', async (req, res) => {
   await sleep(1800);
   try {
     const local = path.join(os.homedir(), 'Desktop', `recording_${ts}.mp4`);
-    await adb(`pull "${remote}" "${local}"`, 30000, targetSerial);
+    await adb(['pull', remote, local], 300000, targetSerial);
     await adb(`shell rm "${remote}"`, 10000, targetSerial).catch(() => {});
     res.json({ success: true, path: local });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
@@ -974,11 +980,12 @@ app.get('/api/action/record/status', (req, res) => {
 // ── Open Folder in Windows Explorer ──────────────────────────────────────────
 app.post('/api/open-folder', (req, res) => {
   const { filePath } = req.body;
-  if (!filePath) return res.status(400).json({ error: 'No path' });
-  // Open folder and select the file
-  exec(`explorer.exe /select,"${filePath}"`, (err) => {
-    if (err) exec(`explorer.exe "${path.dirname(filePath)}"`); // fallback: just open folder
-  });
+  const target = typeof filePath === 'string' ? filePath.replace(/^%USERPROFILE%/i, os.homedir()) : '';
+  if (!path.isAbsolute(target) || target.includes('"')) return res.status(400).json({ error: 'No path' });
+  // Open folder and select the file (explorer.exe runs directly, never through cmd.exe)
+  // explorer.exe exits with 1 even on success, so pick the form up front instead of retrying
+  if (fs.existsSync(target) && fs.statSync(target).isFile()) execFile('explorer.exe', [`/select,"${target}"`], { windowsVerbatimArguments: true }, () => {});
+  else execFile('explorer.exe', [fs.existsSync(target) ? target : path.dirname(target)], () => {});
   res.json({ success: true });
 });
 
@@ -1073,26 +1080,29 @@ app.get('/api/apps', async (req, res) => {
 
 app.post('/api/apps/:pkg/uninstall', async (req, res) => {
   const serial = req.body.serial || req.query.serial || null;
-  try { await adb(`uninstall ${req.params.pkg}`, 20000, serial); res.json({ success: true }); }
+  if (!PACKAGE.test(req.params.pkg)) return res.status(400).json({ error: 'Invalid package name' });
+  try { await adb(['uninstall', req.params.pkg], 20000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.post('/api/apps/:pkg/force-stop', async (req, res) => {
   const serial = req.body.serial || req.query.serial || null;
+  if (!PACKAGE.test(req.params.pkg)) return res.status(400).json({ error: 'Invalid package name' });
   try { await adb(`shell am force-stop ${req.params.pkg}`, 10000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.post('/api/apps/:pkg/clear', async (req, res) => {
   const serial = req.body.serial || req.query.serial || null;
+  if (!PACKAGE.test(req.params.pkg)) return res.status(400).json({ error: 'Invalid package name' });
   try { await adb(`shell pm clear ${req.params.pkg}`, 10000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.post('/api/apps/install', async (req, res) => {
   const { apkPath, serial } = req.body;
-  if (!apkPath) return res.status(400).json({ error: 'Path APK kosong' });
-  try { const result = await adb(`install -r "${apkPath}"`, 60000, serial); res.json({ success: true, result }); }
+  if (typeof apkPath !== 'string' || !apkPath) return res.status(400).json({ error: 'Path APK kosong' });
+  try { const result = await adb(['install', '-r', apkPath], 300000, serial); res.json({ success: true, result }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
@@ -1106,7 +1116,7 @@ app.post('/api/apps/install-upload', (req, res) => {
   req.pipe(out);
   out.on('finish', async () => {
     try {
-      const result = await adb(`install -r "${tmpApk}"`, 90000, serial);
+      const result = await adb(['install', '-r', tmpApk], 300000, serial);
       try { fs.unlinkSync(tmpApk); } catch {}
       const ok = /success/i.test(result);
       if (!ok) return res.status(400).json({ success: false, error: result || 'APK install gagal' });
@@ -1124,43 +1134,31 @@ app.post('/api/apps/install-upload', (req, res) => {
 
 // ── File Manager ──────────────────────────────────────────────────────────────
 app.get('/api/files', async (req, res) => {
-  const dir = (req.query.path || '/sdcard').replace(/\/+/g, '/');
+  const dir = String(req.query.path || '/sdcard').replace(/\/+/g, '/');
   const lsDir = dir.endsWith('/') ? dir : `${dir}/`;
   const serial = req.query.serial || null;
   try {
-    const raw = await adb(`shell ls -la "${lsDir}"`, 15000, serial);
-    const entries = raw.split(/\r?\n/).filter(l => l.trim() && !l.startsWith('total')).map(line => {
-      // Handles both 8-col (toybox: perms links user group size date time name) and 7-col formats
-      const m = line.match(/^([dlcbps-][rwxstST-]{9}\S*)\s+\d+\s+\S+\s+\S+\s+(\d+)\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}|\S+\s+\d+\s+[\d:]+)\s+(.+)$/);
-      if (!m) return null;
-      const perms = m[1];
-      const isLink = perms.startsWith('l');
-      const isDir = perms.startsWith('d') || isLink;
-      const size = parseInt(m[2], 10) || 0;
-      const date = m[3];
-      const name = m[4].split(' -> ')[0].trim();
-      if (!name || name === '.' || name === '..') return null;
-      return { name, isDir, isLink, size, perms, date };
-    }).filter(Boolean).sort((a,b) => {
-      if (a.isDir && !b.isDir) return -1;
-      if (!a.isDir && b.isDir) return 1;
-      return a.name.localeCompare(b.name);
-    });
+    const raw = await adb(`shell ls -la ${shQuote(lsDir)}`, 15000, serial);
+    // symlinked folders (like /sdcard) open like folders
+    const entries = parseFileList(raw).map(e => ({ ...e, isDir: e.isDir || e.isLink }));
     res.json({ path: dir, entries });
   } catch (e) { res.status(503).json({ error: e.toString(), entries: [] }); }
 });
 
 app.post('/api/files/pull', async (req, res) => {
   const { remotePath, serial } = req.body;
-  const filename = path.basename(remotePath);
-  const localPath = path.join(os.homedir(), 'Desktop', filename);
-  try { await adb(`pull "${remotePath}" "${localPath}"`, 30000, serial); res.json({ success: true, path: localPath }); }
+  if (typeof remotePath !== 'string' || !remotePath) return res.status(400).json({ error: 'No path' });
+  const { base, name, ext } = path.posix.parse(remotePath);
+  let localPath = path.join(os.homedir(), 'Desktop', base);
+  if (fs.existsSync(localPath)) localPath = path.join(os.homedir(), 'Desktop', `${name}_${Date.now()}${ext}`); // keep the existing file
+  try { await adb(['pull', remotePath, localPath], 600000, serial); res.json({ success: true, path: localPath }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
 app.delete('/api/files/delete', async (req, res) => {
   const { remotePath, serial } = req.body;
-  try { await adb(`shell rm -rf "${remotePath}"`, 10000, serial); res.json({ success: true }); }
+  if (typeof remotePath !== 'string' || !remotePath) return res.status(400).json({ error: 'No path' });
+  try { await adb(`shell rm -rf ${shQuote(remotePath)}`, 10000, serial); res.json({ success: true }); }
   catch (e) { res.status(503).json({ error: e.toString() }); }
 });
 
@@ -1181,29 +1179,29 @@ const PREVIEW_MIME = {
   '.sh': 'text/plain; charset=utf-8', '.js': 'text/plain; charset=utf-8', '.css': 'text/plain; charset=utf-8', '.html': 'text/plain; charset=utf-8'
 };
 
+const THUMB_MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
 function adbPullFileDirect(remotePath, localPath, serial, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
-    const args = [];
-    if (serial) args.push('-s', serial);
-    args.push('pull', remotePath, localPath);
+    const args = adbArgv(['pull', remotePath, localPath], serial);
     const p = spawn(ADB, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let err = '';
     let done = false;
-    const timer = setTimeout(() => { if (!done) { done = true; try { p.kill(); } catch {} reject(new Error('ADB pull timeout')); } }, timeoutMs);
+    // a timed-out or failed pull leaves half a file: delete it so the cache never serves it
+    const fail = (e) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { p.kill(); } catch {}
+      fs.rm(localPath, { force: true }, () => reject(e));
+    };
+    const timer = setTimeout(() => fail(new Error('ADB pull timeout')), timeoutMs);
     p.stderr.on('data', d => { err += d.toString(); });
     p.on('exit', code => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (code === 0 && fs.existsSync(localPath)) resolve(localPath);
-      else reject(new Error(err.trim() || `adb pull failed (${code})`));
+      if (code === 0 && fs.existsSync(localPath)) { if (!done) { done = true; clearTimeout(timer); resolve(localPath); } }
+      else fail(new Error(err.trim() || `adb pull failed (${code})`));
     });
-    p.on('error', e => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      reject(e);
-    });
+    p.on('error', fail);
   });
 }
 
@@ -1240,9 +1238,9 @@ app.get('/api/files/preview', async (req, res) => {
   const remotePath = req.query.path;
   const serial = req.query.serial || null;
   const sizeHint = req.query.size || '';
-  if (!remotePath) return res.status(400).json({ error: 'Missing path' });
+  if (typeof remotePath !== 'string' || !remotePath) return res.status(400).json({ error: 'Missing path' });
 
-  const ext = path.extname(remotePath).toLowerCase();
+  const ext = path.posix.extname(remotePath).toLowerCase().replace(/[^.\w]/g, '');
   const mime = PREVIEW_MIME[ext] || 'application/octet-stream';
   const key = crypto.createHash('md5').update(`${serial || ''}:${remotePath}:${sizeHint}`).digest('hex');
   const cachedFile = path.join(PREVIEW_CACHE_DIR, `${key}${ext || '.bin'}`);
@@ -1254,6 +1252,9 @@ app.get('/api/files/preview', async (req, res) => {
     }
     res.setHeader('Content-Type', mime);
     res.setHeader('Cache-Control', 'private, max-age=300');
+    // a phone file (svg, html) must never run script on the hub's own address
+    res.setHeader('Content-Security-Policy', 'sandbox');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.sendFile(cachedFile);
   } catch (e) {
     res.status(503).json({ error: e.message || String(e) });
@@ -1264,12 +1265,14 @@ app.get('/api/files/thumb', async (req, res) => {
   const remotePath = req.query.path;
   const serial = req.query.serial || null;
   const sizeHint = req.query.size || '';
-  if (!remotePath) return res.status(400).end();
+  if (typeof remotePath !== 'string' || !remotePath) return res.status(400).end();
 
   const ext = path.extname(remotePath).toLowerCase();
   const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'].includes(ext);
   const isVideo = ['.mp4', '.webm', '.mov', '.mkv', '.3gp'].includes(ext);
   if (!isImage && !isVideo) return res.status(415).end();
+  // a video thumbnail needs the whole file on the PC: skip big ones, the page shows the video icon
+  if (isVideo && Number(sizeHint) > THUMB_MAX_VIDEO_BYTES) return res.status(413).end();
 
   const key = crypto.createHash('md5').update(`${serial || ''}:${remotePath}:${sizeHint}`).digest('hex');
   const thumbFile = path.join(THUMB_CACHE_DIR, `${key}.jpg`);
@@ -1287,7 +1290,7 @@ app.get('/api/files/thumb', async (req, res) => {
       if (!fs.existsSync(tmpSrc)) {
         await adbPullFileDirect(remotePath, tmpSrc, serial, 30000);
       }
-      const ff = resolveFfmpegPath();
+      const ff = FFMPEG; // found once at startup; resolveFfmpegPath blocks the server
       await new Promise((resolve, reject) => {
         const ffArgs = isVideo
           ? ['-hide_banner', '-loglevel', 'error', '-ss', '00:00:00.5', '-i', tmpSrc, '-frames:v', '1', '-vf', 'scale=280:-2:force_original_aspect_ratio=decrease', '-q:v', '5', '-y', thumbFile]
@@ -1342,7 +1345,7 @@ app.post('/api/wireless/auto-switch', async (req, res) => {
     }
     await adb('tcpip 5555', 10000, targetSerial);
     await sleep(1800);
-    const connectOut = await adb(`connect ${ip}:5555`, 15000);
+    const connectOut = await adb(['connect', `${ip}:5555`], 15000);
     const ok = connectOut.toLowerCase().includes('connected');
     if (ok) {
       upsertSavedDevice({ ip, port: 5555, model: targetDev?.model || 'Android Device', method: 'usb-switch' });
@@ -1385,7 +1388,7 @@ app.post('/api/wireless/pair', async (req, res) => {
       return res.status(400).json({ error: 'Kode pairing harus 6 digit angka dari menu Wireless Debugging HP.' });
     }
 
-    const pairOut = await adb(`pair ${cleanIp}:${cleanPort} ${cleanCode}`, 20000);
+    const pairOut = await adb(['pair', `${cleanIp}:${cleanPort}`, cleanCode], 20000);
     const paired = pairOut.toLowerCase().includes('successfully paired');
     if (!paired) {
       return res.status(400).json({ success: false, error: pairOut || 'Pairing gagal. Pastikan kode 6 digit & port pairing masih aktif.' });
@@ -1399,7 +1402,7 @@ app.post('/api/wireless/pair', async (req, res) => {
     const mdns = await discoverMdnsServices();
     const match = mdns.connect.find(s => s.ip === cleanIp);
     if (match) {
-      connectOut = await adb(`connect ${match.address}`, 15000).catch(e => String(e));
+      connectOut = await adb(['connect', match.address], 15000).catch(e => String(e));
       autoConnected = connectOut.toLowerCase().includes('connected');
       if (autoConnected) {
         connectAddress = match.address;
@@ -1435,9 +1438,10 @@ app.post('/api/wireless/connect', async (req, res) => {
     const cleanIp = String(ip || '').trim();
     const cleanPort = Number(port) || 5555;
     if (!cleanIp) return res.status(400).json({ success: false, error: 'Masukkan IP address perangkat.' });
+    if (!HOST.test(cleanIp) || !Number.isInteger(cleanPort) || cleanPort < 1 || cleanPort > 65535) return res.status(400).json({ success: false, error: 'IP atau port tidak valid.' });
 
     const target = `${cleanIp}:${cleanPort}`;
-    const result = await adb(`connect ${target}`, 15000);
+    const result = await adb(['connect', target], 15000);
     const ok = result.toLowerCase().includes('connected');
     if (ok) {
       const devs = await listAdbDevicesDetailed().catch(() => []);
@@ -1452,7 +1456,8 @@ app.post('/api/wireless/disconnect', async (req, res) => {
   const { serial, ip, port } = req.body || {};
   try {
     const target = serial || (ip ? `${ip}:${port || 5555}` : '');
-    const r = target ? await adb(`disconnect ${target}`, 10000) : await adb('disconnect', 10000);
+    if (target && !SERIAL.test(target)) return res.status(400).json({ error: 'Invalid IP or port' });
+    const r = target ? await adb(['disconnect', target], 10000) : await adb('disconnect', 10000);
     res.json({ success: true, result: r });
   } catch (e) { res.status(503).json({ error: e.toString() }); }
 });
@@ -1525,7 +1530,7 @@ app.post('/api/scrcpy/start', async (req, res) => {
   if (opts.maxSize && opts.videoSource !== 'camera') args.push('--max-size', opts.maxSize);
   if (opts.bitrate) args.push('--video-bit-rate', opts.bitrate + 'M');
   if (opts.maxFps && opts.videoSource !== 'camera') args.push('--max-fps', opts.maxFps);
-  if (opts.rotation !== undefined) args.push('--orientation', ['0','90','180','270'][opts.rotation]);
+  if (['0','90','180','270'][opts.rotation]) args.push('--orientation', ['0','90','180','270'][opts.rotation]);
 
   
   if (opts.videoSource === 'camera') {
@@ -1535,10 +1540,9 @@ app.post('/api/scrcpy/start', async (req, res) => {
     // Phase 1.2: Camera detection and fallback logic
     let cameraId = opts.cameraId !== undefined ? opts.cameraId : 0;
     try {
-      const serialFlag = opts.deviceSerial ? `--serial "${opts.deviceSerial}"` : '';
-      const cameraListCmd = `"${SCRCPY}" --video-source=camera ${serialFlag} --list-cameras 2>&1`;
+      const cameraListArgs = ['--video-source=camera', ...(opts.deviceSerial ? ['--serial', opts.deviceSerial] : []), '--list-cameras'];
       const cameraList = await new Promise((resolve, reject) => {
-        exec(cameraListCmd, { timeout: 5000 }, (err, stdout, stderr) => {
+        execFile(SCRCPY, cameraListArgs, { timeout: 5000 }, (err, stdout, stderr) => {
           if (err && !stdout && !stderr) return reject(err);
           resolve(stdout + stderr);
         });
@@ -1587,12 +1591,13 @@ app.post('/api/scrcpy/start', async (req, res) => {
       let reconnectTimer = null;
       let cameraCrashCount = 0;
       let usingFallback = false;
-      const vcamMethod = opts.method || virtualcamManager.getMethod() || 'obs-driver';
+      const vcamMethod = opts.method || defaultVcamMethod;
       const [outW, outH] = String(camSize).split('x').map(n => parseInt(n, 10) || 720);
       const vcamW = outW || 1280;
       const vcamH = outH || 720;
       const vcamFps = Math.max(15, Math.min(60, parseInt(camFps, 10) || 30));
-      const baseFilters = buildWebcamFilterChain(opts);
+      let baseFilters = buildWebcamFilterChain(opts);
+      let intentionalRestart = false; // a settings change, not a crash
 
       function startWebcamPipeline() {
         if (!webcamActive) return;
@@ -1605,7 +1610,12 @@ app.post('/api/scrcpy/start', async (req, res) => {
 
         ffmpegWebcamProcess = spawn(FFMPEG, previewArgs, { stdio: ['pipe', 'pipe', 'pipe'] });
         ffmpegWebcamProcess.stdout.on('data', chunk => {
-          webcamClients.forEach(c => { try { c.write(chunk); } catch {} });
+          webcamClients.forEach(c => {
+            // a viewer that stopped reading (OBS paused) would buffer frames in memory forever:
+            // drop it once it is ~8 s behind; OBS reconnects on its own
+            if (c.writableLength > WEBCAM_MAX_BACKLOG) { webcamClients = webcamClients.filter(x => x !== c); c.destroy(); return; }
+            try { c.write(chunk); } catch {}
+          });
         });
         ffmpegWebcamProcess.stderr.on('data', d => process.stdout.write(`[ffmpeg-preview]: ${d}`));
 
@@ -1681,7 +1691,7 @@ app.post('/api/scrcpy/start', async (req, res) => {
           console.log(`[WEBCAM] Pipeline broke via ${origin}. Cleaning and reconnecting in 1.5s...`);
           killAllWebcamSubprocesses();
 
-          if (origin === 'scrcpy' && !usingFallback && opts.videoSource === 'camera') {
+          if (origin === 'scrcpy' && !intentionalRestart && !usingFallback && opts.videoSource === 'camera') {
             cameraCrashCount++;
             if (cameraCrashCount >= 2) {
               console.log('[WEBCAM] Camera source keeps failing. Falling back to Screen Mirroring (display source)...');
@@ -1696,7 +1706,8 @@ app.post('/api/scrcpy/start', async (req, res) => {
               });
             }
           }
-          reconnectTimer = setTimeout(startWebcamPipeline, 1500);
+          reconnectTimer = setTimeout(startWebcamPipeline, intentionalRestart ? 300 : 1500);
+          intentionalRestart = false;
         }
 
         pipeSrv.listen(pipeName, () => {
@@ -1718,8 +1729,24 @@ app.post('/api/scrcpy/start', async (req, res) => {
 
       startWebcamPipeline();
 
+      // Live settings change: update the values, then end the running pipeline so the
+      // reconnect above starts a new one with them. Only one pipeline ever runs.
+      const setArg = (flag, value) => { const i = args.indexOf(flag); if (i >= 0) args[i + 1] = value; else args.push(flag, value); };
+      global.applyWebcamSettings = (s = {}) => {
+        if (s.flipH !== undefined) opts.flipHorizontal = !!s.flipH;
+        if (s.flipV !== undefined) opts.flipVertical = !!s.flipV;
+        if (s.zoom !== undefined) opts.zoom = Math.min(4, Math.max(1, Number(s.zoom) || 1));
+        baseFilters = buildWebcamFilterChain(opts);
+        if (!usingFallback) {
+          if (/^\d+$/.test(String(s.cameraId))) setArg('--camera-id', String(s.cameraId));
+          if (['0', '90', '180', '270'][s.rotation]) setArg('--orientation', ['0', '90', '180', '270'][s.rotation]);
+        }
+        if (scrcpyProcess || ffmpegWebcamProcess) { intentionalRestart = true; killAllWebcamSubprocesses(); }
+      };
+
       // Register cleanup for stop endpoint
       global.stopWebcamStream = () => {
+        global.applyWebcamSettings = null;
         webcamActive = false;
         if (reconnectTimer) clearTimeout(reconnectTimer);
         killAllWebcamSubprocesses();
@@ -1774,21 +1801,10 @@ app.post('/api/scrcpy/start', async (req, res) => {
         }
       }
       
-      // Store initial settings for future real-time updates
-      lastWebcamSettings = {
-        cameraId: opts.cameraId,
-        cameraSize: opts.cameraSize || '1280x720',
-        cameraFps: opts.cameraFps || 30,
-        deviceSerial: opts.deviceSerial,
-        rotation: opts.rotation || 0,
-        flipH: Boolean(opts.flipHorizontal),
-        flipV: Boolean(opts.flipVertical),
-        zoom: Number(opts.zoom || 1.0),
-        method: vcamMethod
-      };
       
       res.json({ success: true, mode: 'webcam', method: vcamMethod, pid: scrcpyProcess?.pid || null, obs: obsStatus });
     } catch (e) {
+      if (global.stopWebcamStream) { global.stopWebcamStream(); global.stopWebcamStream = null; } // no reconnect after a failed start
       killAllWebcamSubprocesses();
       res.status(503).json({ error: e.toString() });
     }
@@ -1913,7 +1929,7 @@ app.post('/api/action/pointer-location', async (req, res) => {
 
 // ── Settings ──────────────────────────────────────────────────────────────────
 const SETTINGS_FILE = path.join(__dirname, 'settings.json');
-const defaultSettings = { theme: 'dark', accentColor: '#e82352', autoRefresh: true, refreshInterval: 10, notifications: true };
+const defaultSettings = { theme: 'dark', accentColor: '#f4f4f5', autoRefresh: true, refreshInterval: 15, notifications: true };
 
 function loadSettings() {
   try { return { ...defaultSettings, ...JSON.parse(fs.readFileSync(SETTINGS_FILE,'utf8')) }; }
@@ -2046,7 +2062,7 @@ app.post('/api/vcam/method', (req, res) => {
     return res.status(400).json({ error: 'Invalid method' });
   }
   
-  virtualcamManager.setMethod(method);
+  defaultVcamMethod = method;
   res.json({ success: true, method });
 });
 
@@ -2193,105 +2209,6 @@ app.get('/api/saved-files', (req, res) => {
 });
 
 // ── Real-Time Webcam Settings Restart ─────────────────────────────────────────
-let lastWebcamSettings = null;
-
-async function restartWebcamWithSettings(ws, settings) {
-  console.log('[WEBCAM] Restarting with new settings:', settings);
-  
-  // Kill existing processes cleanly (including Named Pipe & Virtual Cam bridge)
-  killAllWebcamSubprocesses();
-  await new Promise(resolve => setTimeout(resolve, 400));
-
-  const args = ['--video-source', 'camera'];
-  if (settings.cameraId !== undefined) args.push('--camera-id', String(settings.cameraId));
-  const camSize = (lastWebcamSettings && lastWebcamSettings.cameraSize) || '1280x720';
-  const camFps = (lastWebcamSettings && lastWebcamSettings.cameraFps) || 30;
-  args.push(`--camera-size=${camSize}`, `--camera-fps=${camFps}`);
-  if (settings.rotation !== undefined) {
-    args.push('--orientation', ['0', '90', '180', '270'][settings.rotation]);
-  }
-  args.push('--no-audio', '--no-control', '--no-window');
-  if (lastWebcamSettings && lastWebcamSettings.deviceSerial) {
-    args.push('--serial', lastWebcamSettings.deviceSerial);
-  }
-
-  const filterChain = buildWebcamFilterChain(settings);
-  const ffmpegArgs = ['-hide_banner', '-loglevel', 'warning', '-f', 'matroska', '-i', 'pipe:0'];
-  if (filterChain.length > 0) ffmpegArgs.push('-vf', filterChain.join(','));
-  ffmpegArgs.push('-pix_fmt', 'yuvj420p', '-f', 'mpjpeg', '-q:v', '4', '-r', '15', 'pipe:1');
-
-  console.log(`[WEBCAM] Restarting NamedPipe + ffmpeg (${FFMPEG}) with filters: ${filterChain.join(',') || 'none'}`);
-  ffmpegWebcamProcess = spawn(FFMPEG, ffmpegArgs, { stdio: ['pipe', 'pipe', 'pipe'] });
-  ffmpegWebcamProcess.stdout.on('data', chunk => {
-    webcamClients.forEach(c => { try { c.write(chunk); } catch {} });
-  });
-  ffmpegWebcamProcess.stderr.on('data', d => process.stdout.write(`[ffmpeg-webcam]: ${d}`));
-  ffmpegWebcamProcess.on('error', err => console.error('[ffmpeg-webcam] ERROR:', err));
-
-  const vcamMethod = (lastWebcamSettings && lastWebcamSettings.method) || 'obs-driver';
-  if (vcamMethod === 'obs-driver') {
-    const bridgePath = path.join(__dirname, 'scripts', 'vcam-bridge.py');
-    const [outW, outH] = String(camSize).split('x').map(n => parseInt(n, 10) || 720);
-    const vcamW = outW || 1280;
-    const vcamH = outH || 720;
-    const vcamFps = Math.max(15, Math.min(60, parseInt(camFps, 10) || 30));
-    if (fs.existsSync(bridgePath)) {
-      const vcamFilters = [
-        ...filterChain,
-        `scale=${vcamW}:${vcamH}:force_original_aspect_ratio=decrease`,
-        `pad=${vcamW}:${vcamH}:(ow-iw)/2:(oh-ih)/2`
-      ];
-      ffmpegVcamProcess = spawn(FFMPEG, [
-        '-hide_banner', '-loglevel', 'warning', '-f', 'matroska', '-i', 'pipe:0',
-        '-vf', vcamFilters.join(','), '-pix_fmt', 'rgb24', '-r', String(vcamFps), '-f', 'rawvideo', 'pipe:1'
-      ], { stdio: ['pipe', 'pipe', 'pipe'] });
-      vcamBridgeProcess = spawn('python', [bridgePath, '--width', String(vcamW), '--height', String(vcamH), '--fps', String(vcamFps)], {
-        stdio: ['pipe', 'pipe', 'pipe']
-      });
-      ffmpegVcamProcess.stdout.on('data', rawChunk => {
-        if (vcamBridgeProcess && vcamBridgeProcess.stdin && !vcamBridgeProcess.stdin.destroyed) {
-          try { vcamBridgeProcess.stdin.write(rawChunk); } catch {}
-        }
-      });
-    }
-  }
-
-  const pipeName = `\\\\.\\pipe\\scrcpyhub_cam_upd_${Date.now()}`;
-  const pipeSrv = net.createServer((sock) => {
-    sock.on('data', (chunk) => {
-      if (ffmpegWebcamProcess && ffmpegWebcamProcess.stdin && !ffmpegWebcamProcess.stdin.destroyed) {
-        try { ffmpegWebcamProcess.stdin.write(chunk); } catch {}
-      }
-      if (ffmpegVcamProcess && ffmpegVcamProcess.stdin && !ffmpegVcamProcess.stdin.destroyed) {
-        try { ffmpegVcamProcess.stdin.write(chunk); } catch {}
-      }
-    });
-    sock.on('error', () => {});
-  });
-  webcamPipeServer = pipeSrv;
-  pipeSrv.listen(pipeName, () => {
-    scrcpyProcess = spawn(SCRCPY, [...args, `--record=${pipeName}`, '--record-format=mkv'], {
-      cwd: BIN_SCRCPY,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe']
-    });
-    scrcpyProcess.stderr.on('data', d => process.stdout.write(`[scrcpy-webcam]: ${d}`));
-  });
-  
-  // Store settings for future restarts
-  lastWebcamSettings = { ...lastWebcamSettings, ...settings };
-  
-  // Notify client via WebSocket
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ 
-      type: 'webcam:updated', 
-      message: 'Webcam restarted successfully',
-      settings 
-    }));
-  }
-  
-  console.log('[WEBCAM] Restart complete');
-}
 
 // ── PC -> HP Stream Studio (VibeStream: Self-Hosted Vibepollo-Style Engine) ──
 let pcStreamProcess = null;
@@ -2400,8 +2317,8 @@ app.post('/api/mobile/install-apk', async (req, res) => {
   const serial = req.body?.serial || null;
   if (!serial) return res.status(400).json({ error: 'Hubungkan HP Android dulu di Connect Hub (USB atau Wireless ADB).' });
   try {
-    await adb(`reverse tcp:${PORT} tcp:${PORT}`, 5000, serial).catch(() => {});
-    const out = await adb(`install -r "${apk}"`, 60000, serial);
+    await adb(`reverse tcp:${PHONE_APP_PORT} tcp:${PORT}`, 5000, serial).catch(() => {});
+    const out = await adb(['install', '-r', apk], 300000, serial);
     await adb('shell monkey -p com.scrcpyhub.scrcpyhub_mobile -c android.intent.category.LAUNCHER 1', 8000, serial).catch(() => {});
     res.json({ success: true, output: out, message: 'ScrcpyHub Mobile APK terinstall & langsung dibuka di HP!' });
   } catch (e) {
@@ -2439,19 +2356,13 @@ wss.on('connection', (ws, req) => {
 
       if (data.type === 'webcam:update-settings') {
         // Real-time webcam settings update
-        if (!scrcpyProcess || !ffmpegWebcamProcess) {
+        if (!global.applyWebcamSettings) {
           ws.send(JSON.stringify({ type: 'webcam:error', message: 'Webcam not running' }));
           return;
         }
-        
-        console.log('[WS] Webcam settings update requested:', data.settings);
         ws.send(JSON.stringify({ type: 'webcam:updating', message: 'Restarting webcam with new settings...' }));
-        
-        // Graceful restart with new settings
-        restartWebcamWithSettings(ws, data.settings).catch(err => {
-          console.error('[WS] Webcam restart failed:', err);
-          ws.send(JSON.stringify({ type: 'webcam:error', message: err.message }));
-        });
+        global.applyWebcamSettings(data.settings || {});
+        ws.send(JSON.stringify({ type: 'webcam:updated', message: 'Webcam restarted successfully', settings: data.settings }));
       }
 
       if (data.type === 'pcstream:input' && data.payload) {
@@ -2461,7 +2372,7 @@ wss.on('connection', (ws, req) => {
       if (data.type === 'shell_start') {
         if (shellProcess) shellProcess.kill();
         const serial = data.serial || ws.activeSerial || null;
-        const spawnArgs = serial ? ['-s', serial, 'shell'] : ['shell'];
+        const spawnArgs = adbArgv(['shell'], serial);
         shellProcess = spawn(ADB, spawnArgs, { stdio: ['pipe','pipe','pipe'] });
         shellProcess.stdout.on('data', d => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type:'output', data: d.toString() })));
         shellProcess.stderr.on('data', d => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type:'error', data: d.toString() })));
@@ -2473,9 +2384,9 @@ wss.on('connection', (ws, req) => {
 
       if (data.type === 'logcat_start') {
         if (logcatProcess) logcatProcess.kill();
-        const filter = data.filter || '*:V';
+        const filter = /^[\w.*:-]+$/.test(String(data.filter)) ? String(data.filter) : '*:V';
         const serial = data.serial || ws.activeSerial || null;
-        const spawnArgs = serial ? ['-s', serial, 'shell', 'logcat', '-v', 'brief', filter] : ['shell', 'logcat', '-v', 'brief', filter];
+        const spawnArgs = adbArgv(['shell', 'logcat', '-v', 'brief', filter], serial);
         logcatProcess = spawn(ADB, spawnArgs);
         logcatProcess.stdout.on('data', d => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type:'logcat', data: d.toString() })));
         ws.send(JSON.stringify({ type:'logcat_ready' }));
@@ -2493,11 +2404,22 @@ wss.on('connection', (ws, req) => {
 // ── Device Monitor (poll 3s) ──────────────────────────────────────────────────
 let lastDeviceState = null;
 let lastDeviceSig = '';
+// Phones that already have the adb reverse tunnel, so the phone app's 127.0.0.1:3000 reaches the hub.
+// A replug or reboot drops the tunnel, so a phone that comes back gets it again.
+const reversedSerials = new Set();
+
 setInterval(async () => {
-  if (wss.clients.size === 0) return;
   try {
     const allDevices = await listAdbDevicesDetailed();
     const readyDevices = allDevices.filter(d => d.state === 'device');
+    const ready = new Set(readyDevices.map(d => d.serial));
+    for (const serial of reversedSerials) if (!ready.has(serial)) reversedSerials.delete(serial);
+    for (const serial of ready) {
+      if (reversedSerials.has(serial)) continue;
+      reversedSerials.add(serial);
+      adb(['reverse', `tcp:${PHONE_APP_PORT}`, `tcp:${PORT}`], 5000, serial).catch(() => reversedSerials.delete(serial));
+    }
+    if (wss.clients.size === 0) return;
     const connected = readyDevices.length > 0;
     const sig = JSON.stringify(allDevices.map(d => `${d.serial}:${d.state}`));
 
@@ -2511,22 +2433,13 @@ setInterval(async () => {
     }
     
     if (connected) {
-      wss.clients.forEach(async (client) => {
-        if (client.readyState !== WebSocket.OPEN) return;
-        const serial = client.activeSerial;
-        if (!serial) return;
-        
-        try {
-          const battRaw = await adb('shell dumpsys battery', 5000, serial).catch(() => '');
-          const lvlMatch = battRaw.match(/level:\s*(\d+)/i);
-          const level = lvlMatch ? parseInt(lvlMatch[1], 10) : 0;
-          const charging = /usb powered:\s*true|ac powered:\s*true|wireless powered:\s*true/i.test(battRaw);
-          const recording = recordProcess !== null;
-          client.send(JSON.stringify({ type:'battery', level, charging, recording }));
-        } catch (err) {
-          // Silent catch to prevent flooding logs on disconnects
-        }
-      });
+      // one adb call per phone, however many tabs watch it
+      const watched = new Set([...wss.clients].filter(c => c.readyState === WebSocket.OPEN && c.activeSerial).map(c => c.activeSerial));
+      await Promise.all([...watched].map(async (serial) => {
+        const { level, charging } = parseBattery(await adb('shell dumpsys battery', 5000, serial).catch(() => ''));
+        const msg = JSON.stringify({ type: 'battery', level, charging, recording: recordProcess !== null });
+        wss.clients.forEach(c => { if (c.readyState === WebSocket.OPEN && c.activeSerial === serial) c.send(msg); });
+      }));
     }
   } catch { 
     if (lastDeviceState !== false) { 
@@ -2536,6 +2449,6 @@ setInterval(async () => {
   }
 }, 3000);
 
-server.listen(PORT, () => {
+server.listen(PORT, LAN ? '0.0.0.0' : '127.0.0.1', () => { // this PC only unless SCRCPYHUB_LAN=1
   console.log(`\n⚡ ScrcpyHub v2.0 berjalan di http://localhost:${PORT}\n`);
 });

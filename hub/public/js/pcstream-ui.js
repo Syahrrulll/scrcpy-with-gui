@@ -61,8 +61,8 @@ async function initPcStreamTab() {
 
     const lanEl = document.getElementById('pcs-lan-url');
     const localEl = document.getElementById('pcs-local-url');
-    if (lanEl) lanEl.textContent = info.lanUrl || 'http://localhost:3000/client.html';
-    if (localEl) localEl.textContent = info.localUrl || 'http://localhost:3000/client.html';
+    if (lanEl) lanEl.textContent = info.lanUrl || `${location.origin}/client.html`;
+    if (localEl) localEl.textContent = info.localUrl || `${location.origin}/client.html`;
 
     pcsUpdateRunningUI(pcsState.running, info.stats);
     await pcsLoadApps();
@@ -84,7 +84,7 @@ function pcsUpdateRunningUI(running, stats = null) {
   if (pill) {
     pill.innerHTML = running
       ? `<span class="device-dot connected" style="width:7px;height:7px"></span> Streaming · ${(pcsState.info?.config?.encoder || pcsState.info?.capabilities?.bestEncoder || 'H.264').toUpperCase()}`
-      : `<span class="device-dot" style="width:7px;height:7px;background:#38bdf8"></span> Ready · ${(pcsState.info?.capabilities?.bestEncoder || 'GPU H.264').toUpperCase()}`;
+      : `<span class="device-dot" style="width:7px;height:7px;background:var(--text-muted)"></span> Ready · ${(pcsState.info?.capabilities?.bestEncoder || 'GPU H.264').toUpperCase()}`;
   }
   if (btnStart) btnStart.style.display = running ? 'none' : 'inline-flex';
   if (btnStop) btnStop.classList.toggle('visible', running);
@@ -117,20 +117,20 @@ async function startPcStream() {
   };
 
   try {
-    toast('Menyalakan GPU H.264 Stream Engine...', 'info', 2500);
+    toast('Menyalakan GPU H.264 Stream Engine…', 'info', 2500);
     const res = await api('/api/pcstream/start', 'POST', body);
     if (pcsState.info) pcsState.info.config = res.config;
     pcsUpdateRunningUI(true);
     if (res.openedOnPhone) {
       toast(
         res.reverseActive
-          ? 'Stream GPU 60 FPS aktif & dibuka di HP (Mode WebCodecs Ultra-Low-Latency)!'
-          : `Stream GPU 60 FPS aktif & dibuka di HP (${res.lanUrl})!`,
+          ? 'Stream GPU 60 FPS aktif & dibuka di HP (Mode WebCodecs Ultra-Low-Latency)'
+          : `Stream GPU 60 FPS aktif & dibuka di HP (${res.lanUrl})`,
         'success',
         5000
       );
     } else {
-      toast(`Stream GPU H.264 aktif! Buka ${res.lanUrl} di HP atau klik "Buka di HP (ADB)".`, 'success', 4500);
+      toast(`Stream GPU H.264 aktif. Buka ${res.lanUrl} di HP atau klik "Buka di HP (ADB)".`, 'success', 4500);
     }
   } catch (e) {
     toast('Gagal start stream: ' + e.message, 'error', 5000);
@@ -156,8 +156,8 @@ async function openPcStreamOnPhone() {
     const res = await api('/api/pcstream/open-on-phone', 'POST', { serial: selectedDeviceSerial });
     toast(
       res.reverseActive
-        ? 'ADB Reverse aktif! Membuka WebCodecs 60 FPS Client di HP...'
-        : `Membuka ${res.url} di HP!`,
+        ? 'ADB Reverse aktif. Membuka WebCodecs 60 FPS Client di HP…'
+        : `Membuka ${res.url} di HP`,
       'success',
       4000
     );
@@ -173,7 +173,7 @@ function pcsTogglePreview() {
     return;
   }
   if (!pcsState.running) {
-    toast('Klik START GPU STREAM dulu sebelum membuka live preview.', 'warning');
+    toast('Klik Start GPU stream dulu sebelum membuka live preview.', 'warning');
     return;
   }
   if (wrap) wrap.style.display = 'block';
@@ -210,7 +210,7 @@ function pcsStopPreview() {
 function copyPcStreamUrl(id) {
   const txt = document.getElementById(id)?.textContent || '';
   if (txt && navigator.clipboard) {
-    navigator.clipboard.writeText(txt).then(() => toast('URL disalin!', 'success', 2000));
+    navigator.clipboard.writeText(txt).then(() => toast('URL disalin', 'success', 2000));
   }
 }
 
@@ -223,29 +223,29 @@ async function pcsLoadApps() {
     const apps = res.apps || [];
     pcsState.apps = apps;
     grid.innerHTML = apps.map((a) => `
-      <div class="card" style="padding:13px;display:flex;flex-direction:column;gap:8px">
+      <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
           <div style="min-width:0">
-            <div style="font-size:13.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${pcsEscape(a.name)}</div>
+            <div style="font-size:13.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${pcsEscape(a.name)}</div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${pcsEscape(a.desc || a.cmd || 'Desktop')}</div>
           </div>
           <span class="mini-tag">${pcsEscape(a.kind || 'app')}</span>
         </div>
         <div style="display:flex;gap:8px;margin-top:auto">
-          <button class="btn-crimson" style="padding:7px 12px;font-size:11.5px;flex:1" onclick="launchPcApp('${pcsEscape(a.id)}')">Launch</button>
-          ${a.kind !== 'system' ? `<button class="btn-glass" style="padding:7px 10px;font-size:11.5px" onclick="pcsDeleteApp('${pcsEscape(a.id)}')">Hapus</button>` : ''}
+          <button class="btn-crimson" style="padding:8px 12px;font-size:11.5px;flex:1" onclick="launchPcApp('${pcsEscape(a.id)}')">Launch</button>
+          ${a.kind !== 'system' ? `<button class="btn-glass" style="padding:8px 12px;font-size:11.5px" onclick="pcsDeleteApp('${pcsEscape(a.id)}')">Hapus</button>` : ''}
         </div>
       </div>
     `).join('');
   } catch (e) {
-    grid.innerHTML = `<div style="color:#fca5a5">${pcsEscape(e.message)}</div>`;
+    grid.innerHTML = `<div style="color:var(--red)">${pcsEscape(e.message)}</div>`;
   }
 }
 
 async function launchPcApp(appId) {
   try {
     await api('/api/pcstream/launch-app', 'POST', { appId });
-    toast('Aplikasi dijalankan di PC!', 'success', 2000);
+    toast('Aplikasi dijalankan di PC', 'success', 2000);
   } catch (e) {
     toast('Gagal launch app: ' + e.message, 'error');
   }
@@ -260,7 +260,7 @@ async function pcsAddApp(ev) {
     await api('/api/pcstream/apps', 'POST', { name, cmd });
     document.getElementById('pcs-new-app-name').value = '';
     document.getElementById('pcs-new-app-cmd').value = '';
-    toast(`"${name}" ditambahkan ke Library!`, 'success');
+    toast(`"${name}" ditambahkan ke Library`, 'success');
     await pcsLoadApps();
   } catch (e) {
     toast('Gagal tambah app: ' + e.message, 'error');
@@ -280,7 +280,7 @@ async function pcsDeleteApp(id) {
 async function pcsScanSteamGames() {
   try {
     const res = await api('/api/pcstream/apps/scan-steam', 'POST');
-    toast(`Steam scan selesai: ditemukan ${res.found} game (${res.added} baru ditambahkan)!`, 'success', 4000);
+    toast(`Steam scan selesai: ditemukan ${res.found} game (${res.added} baru ditambahkan)`, 'success', 4000);
     await pcsLoadApps();
   } catch (e) {
     toast('Gagal scan Steam: ' + e.message, 'error');
@@ -292,10 +292,10 @@ async function installMobileCompanionApk() {
     toast('Hubungkan HP Android dulu di Connect Hub (atau klik tombol Unduh .APK).', 'warning', 4500);
     return;
   }
-  toast('Menginstall ScrcpyHub Mobile APK ke HP via ADB...', 'info', 6000);
+  toast('Menginstall ScrcpyHub Mobile APK ke HP via ADB…', 'info', 6000);
   try {
     const res = await api('/api/mobile/install-apk', 'POST', { serial: selectedDeviceSerial });
-    toast(res.message || 'ScrcpyHub Mobile berhasil diinstall di HP!', 'success', 5000);
+    toast(res.message || 'ScrcpyHub Mobile berhasil diinstall di HP', 'success', 5000);
   } catch (e) {
     toast('Gagal install APK: ' + e.message, 'error', 6000);
   }

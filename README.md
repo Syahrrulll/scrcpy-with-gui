@@ -26,3 +26,22 @@ scrcpy-with-gui/
 ├── mobile/                       # Source code Flutter Android App (ScrcpyHub Mobile)
 └── releases/                     # File build siap install (ScrcpyHub-Mobile.apk)
 ```
+
+## Keamanan / Security
+
+Hub ini bisa menjalankan perintah apa pun di HP dan mengontrol mouse/keyboard PC, jadi secara default hanya bisa diakses dari PC ini (`127.0.0.1:3000`) dan menolak permintaan dari website lain.
+
+- **Aplikasi mobile lewat USB** tetap jalan: hub memakai `adb reverse`, jadi HP terhubung ke `127.0.0.1:3000`.
+- **Port lain**: kalau port 3000 sudah dipakai program lain, jalankan `set SCRCPYHUB_PORT=3007` sebelum `ScrcpyHub.bat` (aplikasi mobile tetap memakai 3000).
+- **Aplikasi mobile lewat Wi-Fi tanpa USB** butuh mode LAN. Jalankan server dengan `set SCRCPYHUB_LAN=1` sebelum `node server.js`. Hanya lakukan ini di jaringan yang kamu percaya: semua perangkat di Wi-Fi itu bisa mengontrol PC dan HP kamu.
+
+## Development
+
+```powershell
+cd hub
+npm install
+npm start
+npm test
+```
+
+`npm test` menjalankan test di `hub/test/` (cek input di `safety.js` dan parser di `parse.js`).

@@ -736,10 +736,11 @@ class UnifiedStreamEngine {
     });
 
     app.post('/api/pcstream/launch-app', (req, res) => {
-      const { appId, cmd } = req.body || {};
+      const { appId } = req.body || {};
       const apps = loadStreamApps();
       const item = apps.find((a) => a.id === appId);
-      const targetCmd = cmd || item?.cmd || '';
+      // only apps saved on this PC; a request can never name its own command
+      const targetCmd = item?.cmd || '';
 
       if (appId === 'desktop') {
         exec('powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"');

@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ScrcpyHub — Monochrome Bento Studio</title>
+  <title>ScrcpyHub: Monochrome Bento Studio</title>
   <meta name="description" content="Minimalist Bento GUI untuk scrcpy, GPU PC-to-HP Stream, HP Webcam, dan ADB.">
   <meta name="theme-color" content="#0b0b0d">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/theme-konter.css">
+  <script>(function () { const t = localStorage.getItem('hubTheme') || 'dark'; document.documentElement.dataset.theme = t; if (t === 'konter') { document.write('<link id="theme-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&family=Fira+Code:wght@400;500&display=swap">'); document.querySelector('link[rel=icon]').href = '/favicon.ico'; } })(); // before first paint; theme fonts only when used</script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
 </head>
 <body>
@@ -86,19 +88,19 @@
       <div class="global-search-wrap">
         <i data-lucide="search"></i>
         <input type="text" id="global-search-input" class="global-search-input"
-               placeholder="Search modules, fixes, actions..." autocomplete="off">
+               placeholder="Search modules, fixes, actions…" autocomplete="off">
         <span class="kbd-hint">Ctrl K</span>
         <div class="search-results-pop" id="global-search-results"></div>
       </div>
 
       <div class="live-server-pill">
         <span class="dot"></span>
-        <span>:3000</span>
+        <span class="js-port">:3000</span>
       </div>
 
       <div class="topbar-right">
         <select id="global-device-selector" onchange="switchDevice()" class="topbar-select" title="Pilih perangkat ADB">
-          <option value="">Scanning ADB...</option>
+          <option value="">Scanning ADB…</option>
         </select>
 
         <div class="topbar-device-pill" onclick="loadGlobalDevices();loadDashboard()" title="Refresh status perangkat">
@@ -106,7 +108,7 @@
             <i data-lucide="smartphone"></i>
           </div>
           <div>
-            <strong id="topbar-model">Mendeteksi...</strong>
+            <strong id="topbar-model">Mendeteksi…</strong>
             <span id="topbar-meta">ADB</span>
           </div>
           <div id="rec-indicator" style="display:none">
@@ -150,10 +152,10 @@
           <div class="bento-hero" id="device-card">
             <div class="bento-hero-top">
               <div class="bento-pill-tag">
-                <span class="device-dot connected" style="width:6px;height:6px"></span>
+                <span class="device-dot" id="hero-dot" style="width:6px;height:6px"></span>
                 <span id="sidebar-model">Tidak ada device</span>
                 <span style="color:var(--text-muted)">·</span>
-                <span id="sidebar-battery" style="color:var(--text-dim);font-family:'JetBrains Mono',monospace">—</span>
+                <span id="sidebar-battery" style="color:var(--text-dim);font-family:var(--font-mono)">—</span>
               </div>
               <div class="bento-top-pills">
                 <button class="bento-mode-pill" onclick="navigateToSection('launcher')"><i data-lucide="monitor-smartphone"></i> Mirror</button>
@@ -165,7 +167,7 @@
 
             <div class="bento-hero-body">
               <div>
-                <div class="hero-title" id="dash-model">Mendeteksi...</div>
+                <div class="hero-title" id="dash-model">Mendeteksi…</div>
                 <div class="hero-subtitle">Scrcpy 3.3.4 · GPU H.264 Studio</div>
                 <div class="hero-desc" id="dash-sub">Hubungkan Android via USB atau Wireless ADB untuk mirror 60 FPS, GPU PC-to-HP stream, dan kontrol hardware penuh.</div>
 
@@ -272,7 +274,7 @@
               <div class="telemetry-action"><i data-lucide="arrow-up-right"></i></div>
             </div>
 
-            <button class="btn-crimson" style="width:100%;margin-top:auto;border-radius:13px;padding:10px 14px" onclick="scanAndRefreshDevices()">
+            <button class="btn-crimson" style="width:100%;margin-top:auto;border-radius:13px;padding:12px 16px" onclick="scanAndRefreshDevices()">
               <i data-lucide="radar"></i> Scan &amp; Connect ADB
             </button>
           </div>
@@ -311,8 +313,8 @@
           <!-- Bottom-Middle: System Specs + Recessed Control Sub-Card -->
           <div class="bento-system-tile">
             <div class="bento-tile-head">
-              <span class="bento-pill-tag" style="padding:4px 10px;font-size:11px">System &amp; Display</span>
-              <span style="font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace" id="dash-display-res">—</span>
+              <span class="bento-pill-tag" style="padding:4px 12px;font-size:11px">System &amp; Display</span>
+              <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono)" id="dash-display-res">—</span>
             </div>
 
             <div class="bento-spec-list">
@@ -331,7 +333,7 @@
                   <div class="toggle-knob"></div>
                 </div>
               </div>
-              <button class="btn-crimson" style="width:100%;border-radius:10px;padding:9px 12px;font-size:12px" onclick="navigateToSection('fixcenter')">
+              <button class="btn-crimson" style="width:100%;border-radius:10px;padding:8px 12px;font-size:12px" onclick="navigateToSection('fixcenter')">
                 Open Fix Center
               </button>
             </div>
@@ -357,11 +359,6 @@
               <button class="deck-btn" onclick="quickAction('recent')" title="Recents"><i data-lucide="layers"></i></button>
             </div>
 
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace">ADB</span>
-              <div class="progress-bar" style="height:4px"><div class="progress-fill" style="width:72%"></div></div>
-              <span style="font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace">LIVE</span>
-            </div>
           </div>
         </div>
 
@@ -370,8 +367,8 @@
           <div class="card">
             <div class="card-title"><i data-lucide="send"></i> Quick Text Input ke HP</div>
             <div style="display:flex;gap:8px">
-              <input type="text" class="input-field" id="quick-text-input" placeholder="Ketik teks untuk langsung dikirim ke layar HP..." onkeydown="if(event.key==='Enter')sendText()">
-              <button class="btn-crimson" style="padding:9px 18px;border-radius:10px" onclick="sendText()">Kirim</button>
+              <input type="text" class="input-field" id="quick-text-input" placeholder="Ketik teks untuk langsung dikirim ke layar HP…" onkeydown="if(event.key==='Enter')sendText()">
+              <button class="btn-crimson" style="padding:8px 20px;border-radius:10px" onclick="sendText()">Kirim</button>
             </div>
           </div>
 
@@ -393,7 +390,7 @@
               <span style="display:inline-flex;align-items:center;gap:8px"><i data-lucide="files"></i> Saved Desktop Files</span>
               <button class="app-action-btn" onclick="loadSavedFiles()"><i data-lucide="refresh-cw"></i></button>
             </div>
-            <div id="saved-files-list" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto"></div>
+            <div id="saved-files-list" style="display:flex;flex-direction:column;gap:8px;max-height:160px;overflow-y:auto"></div>
           </div>
         </div>
       </section>
@@ -438,7 +435,7 @@
 
             <div class="card">
               <div class="card-title"><i data-lucide="volume-2"></i> Audio Output</div>
-              <div class="toggle-group" id="audio-mode-group" style="margin-bottom:14px">
+              <div class="toggle-group" id="audio-mode-group" style="margin-bottom:16px">
                 <button class="toggle-btn active" data-audio="pc" onclick="setAudioMode('pc', this)">PC Saja</button>
                 <button class="toggle-btn" data-audio="phone" onclick="setAudioMode('phone', this)">HP Saja</button>
                 <button class="toggle-btn" data-audio="both" onclick="setAudioMode('both', this)" title="Android 13+: audio keluar di PC dan HP bersamaan">Dua-duanya</button>
@@ -459,17 +456,17 @@
               <div class="card-title"><i data-lucide="zap"></i> Quick Mirror Presets</div>
               <div class="preset-row">
                 <button class="preset-card" onclick="applyMirrorPreset(1080,16,120,this)">
-                  <span class="mini-tag" style="color:#fda4af">120 FPS</span>
+                  <span class="mini-tag">120 FPS</span>
                   <strong>Pro Gaming</strong>
                   <span>1080p · 16 Mbps<br>Ultra Low Latency</span>
                 </button>
                 <button class="preset-card active" onclick="applyMirrorPreset(720,8,60,this)">
-                  <span class="mini-tag" style="color:var(--cyan)">60 FPS</span>
+                  <span class="mini-tag">60 FPS</span>
                   <strong>Balanced HD</strong>
                   <span>720p · 8 Mbps<br>Daily Control</span>
                 </button>
                 <button class="preset-card" onclick="applyMirrorPreset(480,4,30,this)">
-                  <span class="mini-tag" style="color:var(--green)">30 FPS</span>
+                  <span class="mini-tag">30 FPS</span>
                   <strong>Wi-Fi Saver</strong>
                   <span>480p · 4 Mbps<br>Wireless Stable</span>
                 </button>
@@ -479,7 +476,7 @@
 
           <div class="launch-panel">
             <div style="display:flex;align-items:center;justify-content:space-between">
-              <div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px">
+              <div style="font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px">
                 <i data-lucide="monitor-smartphone" style="width:16px;height:16px;color:var(--cyan)"></i> Scrcpy Live Stage
               </div>
               <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim)">
@@ -495,24 +492,24 @@
             </div>
 
             <div class="cmd-box">
-              <div style="font-size:10px;color:var(--text-muted);margin-bottom:6px;font-weight:700;letter-spacing:0.8px">COMMAND PREVIEW</div>
-              <code id="scrcpy-cmd-preview">scrcpy --max-size 720 ...</code>
+              <div style="font-size:10px;color:var(--text-muted);margin-bottom:8px;font-weight:600;letter-spacing:0">Command preview</div>
+              <code id="scrcpy-cmd-preview">scrcpy --max-size 720 …</code>
             </div>
 
             <button class="btn-launch" id="btn-launch" onclick="launchScrcpy()">
-              <i data-lucide="play"></i> LAUNCH SCRCPY MIRROR
+              <i data-lucide="play"></i> Launch scrcpy mirror
             </button>
             <button class="btn-stop" id="btn-stop" onclick="stopScrcpy()">
               <i data-lucide="square"></i> STOP SCRCPY
             </button>
 
-            <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-direction:column;gap:10px">
-              <div style="font-size:10.5px;font-weight:700;color:var(--text-muted);letter-spacing:0.7px;text-transform:uppercase">Mode Layar Rusak &amp; Aplikasi Bank</div>
+            <div style="border-top:1px solid var(--border);padding-top:16px;display:flex;flex-direction:column;gap:12px">
+              <div style="font-size:10.5px;font-weight:600;color:var(--text-muted);letter-spacing:0">Mode Layar Rusak &amp; Aplikasi Bank</div>
               <div style="display:grid;grid-template-columns:1fr auto;gap:8px">
-                <button class="btn-glass" style="font-size:12px;padding:10px 14px;white-space:nowrap" onclick="launchControlOnly('aoa')" title="Butuh kabel USB — munculkan panah mouse fisik asli di layar Android sambil tetap mirror">
+                <button class="btn-glass" style="font-size:12px;padding:12px 16px;white-space:nowrap" onclick="launchControlOnly('aoa')" title="Butuh kabel USB — munculkan panah mouse fisik asli di layar Android sambil tetap mirror">
                   <i data-lucide="usb"></i> Mirror + Mouse USB (AOA)
                 </button>
-                <button class="btn-glass" style="font-size:12px;padding:10px 14px;white-space:nowrap" id="btn-pointer-loc" onclick="togglePhoneCrosshair()" title="Bisa lewat Wi-Fi — tampilkan garis crosshair posisi sentuh di layar HP">
+                <button class="btn-glass" style="font-size:12px;padding:12px 16px;white-space:nowrap" id="btn-pointer-loc" onclick="togglePhoneCrosshair()" title="Bisa lewat Wi-Fi — tampilkan garis crosshair posisi sentuh di layar HP">
                   <i data-lucide="crosshair"></i> Crosshair
                 </button>
               </div>
@@ -531,11 +528,11 @@
         <div class="section-header">
           <div>
             <div class="section-title">PC → HP Stream Studio (GPU H.264)</div>
-            <div class="section-sub">100% menyatu di ScrcpyHub — DXGI GPU Capture + AMD AMF / NVENC / QSV H.264 + WebCodecs 60 FPS tanpa install aplikasi terpisah</div>
+            <div class="section-sub">DXGI GPU capture, H.264 lewat AMD AMF, NVENC atau QSV, diputar di HP dengan WebCodecs 60 FPS</div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <span class="glass-badge" id="pcs-engine-pill"><span class="device-dot" style="width:7px;height:7px"></span> Mendeteksi GPU...</span>
-            <button class="btn-glass" style="padding:9px 14px;font-size:12px" onclick="initPcStreamTab()">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <span class="glass-badge" id="pcs-engine-pill"><span class="device-dot" style="width:7px;height:7px"></span> Mendeteksi GPU…</span>
+            <button class="btn-glass" style="padding:8px 16px;font-size:12px" onclick="initPcStreamTab()">
               <i data-lucide="refresh-cw"></i> Refresh GPU
             </button>
           </div>
@@ -544,34 +541,34 @@
         <!-- Live Telemetry Strip -->
         <div class="vp-stat-grid" style="margin-bottom:16px">
           <div class="ram-stat-card">
-            <div class="ram-stat-label">GPU DETECTED</div>
-            <div class="ram-stat-val" id="pcs-gpu-name" style="font-size:14px">Mendeteksi...</div>
+            <div class="ram-stat-label">GPU terdeteksi</div>
+            <div class="ram-stat-val" id="pcs-gpu-name" style="font-size:14px">Mendeteksi…</div>
           </div>
           <div class="ram-stat-card">
-            <div class="ram-stat-label">ACTIVE ENCODER</div>
+            <div class="ram-stat-label">Encoder aktif</div>
             <div class="ram-stat-val" id="pcs-stat-encoder" style="font-size:14px;color:var(--cyan)">—</div>
           </div>
           <div class="ram-stat-card">
-            <div class="ram-stat-label">CAPTURE ENGINE</div>
+            <div class="ram-stat-label">Capture engine</div>
             <div class="ram-stat-val" id="pcs-stat-capture" style="font-size:14px">—</div>
           </div>
           <div class="ram-stat-card">
-            <div class="ram-stat-label">LIVE FPS · BITRATE</div>
-            <div class="ram-stat-val" style="font-size:14px;color:#86efac"><span id="pcs-stat-fps">—</span> · <span id="pcs-stat-bitrate">—</span></div>
+            <div class="ram-stat-label">FPS dan bitrate</div>
+            <div class="ram-stat-val" style="font-size:14px;color:var(--green)"><span id="pcs-stat-fps">—</span> · <span id="pcs-stat-bitrate">—</span></div>
           </div>
         </div>
 
-        <div class="launcher-grid" style="margin-bottom:18px">
+        <div class="launcher-grid" style="margin-bottom:20px">
           <!-- Left: GPU Stream Configuration -->
           <div style="display:flex;flex-direction:column;gap:16px">
             <div class="card">
               <div class="card-title"><i data-lucide="cpu"></i> Konfigurasi GPU Hardware Stream</div>
 
-              <div class="dash-grid" style="margin-bottom:14px">
+              <div class="dash-grid" style="margin-bottom:16px">
                 <div class="control-group" style="margin-bottom:0">
                   <div class="control-label">Monitor Sumber (Windows)</div>
                   <select class="input-field" id="pcs-monitor">
-                    <option value="0">Primary Display (Mendeteksi...)</option>
+                    <option value="0">Primary Display (Mendeteksi…)</option>
                   </select>
                 </div>
                 <div class="control-group" style="margin-bottom:0">
@@ -586,11 +583,11 @@
               <div class="control-group">
                 <div class="control-label">Hardware H.264 Encoder</div>
                 <select class="input-field" id="pcs-encoder">
-                  <option value="auto">Auto-Detect GPU Terbaik...</option>
+                  <option value="auto">Auto-Detect GPU Terbaik…</option>
                 </select>
               </div>
 
-              <div class="dash-grid" style="margin-bottom:14px">
+              <div class="dash-grid" style="margin-bottom:16px">
                 <div class="control-group" style="margin-bottom:0">
                   <div class="control-label">Resolusi Output</div>
                   <select class="input-field" id="pcs-resolution">
@@ -625,7 +622,7 @@
           <!-- Right: Live Stream Control & Client URL -->
           <div class="launch-panel">
             <div style="display:flex;align-items:center;justify-content:space-between">
-              <div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px">
+              <div style="font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px">
                 <i data-lucide="cast" style="width:16px;height:16px;color:var(--accent-hi)"></i> GPU H.264 Stream Host
               </div>
               <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim)">
@@ -635,26 +632,26 @@
             </div>
 
             <div id="pcs-preview-wrap" style="display:none;border:1px solid var(--border-hi);border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;position:relative">
-              <canvas id="pcs-preview-canvas" style="width:100%;height:100%;object-fit:contain;display:none"></canvas>
+              <canvas id="pcs-preview-canvas" aria-label="PC stream preview" style="width:100%;height:100%;object-fit:contain;display:none"></canvas>
               <video id="pcs-preview-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:contain;display:none"></video>
-              <div id="pcs-preview-hud" style="position:absolute;bottom:10px;left:10px;background:rgba(12,4,16,0.85);padding:4px 10px;border-radius:999px;font-size:10.5px;font-family:monospace;font-weight:700;color:#86efac;border:1px solid rgba(34,197,94,0.4)">CONNECTING...</div>
+              <div id="pcs-preview-hud" style="position:absolute;bottom:12px;left:12px;background:var(--surface-recess);padding:4px 12px;border-radius:999px;font-size:11px;font-family:var(--font-mono);font-weight:500;color:var(--text-dim);border:1px solid var(--border)">Menghubungkan…</div>
             </div>
 
             <div class="cmd-box">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-                <span style="font-size:10px;font-weight:700;color:#86efac">MODE TERCEPAT VIA ADB REVERSE (WEBCODECS GPU)</span>
+                <span style="font-size:11px;font-weight:500;color:var(--text-dim)">Mode tercepat via ADB reverse (WebCodecs GPU)</span>
                 <button class="app-action-btn" onclick="copyPcStreamUrl('pcs-local-url')">Salin</button>
               </div>
-              <code id="pcs-local-url">http://localhost:3000/client.html</code>
+              <code id="pcs-local-url" class="js-port">http://localhost:3000/client.html</code>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;margin-bottom:4px">
-                <span style="font-size:10px;font-weight:700;color:var(--cyan)">MODE WI-FI LAN (MSE HARDWARE H.264)</span>
+                <span style="font-size:10px;font-weight:600;color:var(--cyan)">Mode Wi-Fi LAN (MSE hardware H.264)</span>
                 <button class="app-action-btn" onclick="copyPcStreamUrl('pcs-lan-url')">Salin</button>
               </div>
-              <code id="pcs-lan-url">http://localhost:3000/client.html</code>
+              <code id="pcs-lan-url" class="js-port">http://localhost:3000/client.html</code>
             </div>
 
             <button class="btn-launch" id="btn-pcs-start" onclick="startPcStream()">
-              <i data-lucide="play"></i> START GPU 60 FPS STREAM
+              <i data-lucide="play"></i> Start GPU stream 60 FPS
             </button>
             <button class="btn-stop" id="btn-pcs-stop" onclick="stopPcStream()">
               <i data-lucide="square"></i> STOP STREAM
@@ -668,10 +665,10 @@
               </button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn-crimson" style="flex:1;font-size:12px;padding:10px 14px" onclick="installMobileCompanionApk()">
+              <button class="btn-crimson" style="flex:1;font-size:12px;padding:12px 16px" onclick="installMobileCompanionApk()">
                 <i data-lucide="download"></i> Install APK Mobile ke HP (ADB)
               </button>
-              <a class="btn-glass" style="font-size:12px;text-decoration:none;padding:10px 14px" href="/download/scrcpyhub-mobile.apk" download>
+              <a class="btn-glass" style="font-size:12px;text-decoration:none;padding:12px 16px" href="/download/scrcpyhub-mobile.apk" download>
                 <i data-lucide="package"></i> Unduh .APK
               </a>
             </div>
@@ -680,9 +677,9 @@
 
         <!-- Built-in PC App & Steam Game Library -->
         <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px">
             <div class="card-title" style="margin-bottom:0"><i data-lucide="gamepad-2"></i> PC App &amp; Steam Game Library (Built-In)</div>
-            <button class="btn-glass" style="padding:8px 14px;font-size:12px" onclick="pcsScanSteamGames()">
+            <button class="btn-glass" style="padding:8px 16px;font-size:12px" onclick="pcsScanSteamGames()">
               <i data-lucide="radar"></i> Auto-Scan Game Steam di PC
             </button>
           </div>
@@ -719,7 +716,7 @@
             <div style="display:flex;align-items:center;justify-content:space-between">
               <div>
                 <div class="card-title" style="margin-bottom:4px"><i data-lucide="film"></i> Status Video Engine (ffmpeg)</div>
-                <div style="font-size:12px;color:var(--text-muted)" id="ffmpeg-status-text">Mengecek...</div>
+                <div style="font-size:12px;color:var(--text-muted)" id="ffmpeg-status-text">Mengecek…</div>
               </div>
               <div id="ffmpeg-status-dot" class="device-dot"></div>
             </div>
@@ -729,9 +726,9 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
               <div>
                 <div class="card-title" style="margin-bottom:4px"><i data-lucide="camera"></i> Standalone Virtual Camera (Tanpa OBS Studio)</div>
-                <div style="font-size:12px;color:var(--text-muted)" id="driver-status-msg">Cek status driver...</div>
+                <div style="font-size:12px;color:var(--text-muted)" id="driver-status-msg">Cek status driver…</div>
               </div>
-              <button class="btn success" onclick="installDriver()" id="btn-install-driver" style="font-size:11.5px;padding:8px 14px;white-space:nowrap">
+              <button class="btn success" onclick="installDriver()" id="btn-install-driver" style="font-size:11.5px;padding:8px 16px;white-space:nowrap">
                 <i data-lucide="download"></i> Install Driver
               </button>
             </div>
@@ -749,7 +746,7 @@
                   <option value="obs-driver" selected>ScrcpyHub Standalone Virtual Camera (Tanpa OBS Studio)</option>
                   <option value="preview-only">Web Preview Only (Hanya Tampil di Browser)</option>
                 </select>
-                <div style="font-size:11px;color:var(--text-muted);margin-top:6px" id="vcam-method-hint">Terbentuk mandiri langsung sebagai perangkat kamera Windows (muncul di Zoom, Discord, Meet, Chrome, &amp; Windows Camera) tanpa perlu install OBS Studio.</div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:8px" id="vcam-method-hint">Terbentuk mandiri langsung sebagai perangkat kamera Windows (muncul di Zoom, Discord, Meet, Chrome, &amp; Windows Camera) tanpa perlu install OBS Studio.</div>
               </div>
 
               <div class="control-group">
@@ -762,11 +759,11 @@
                     <option value="3">Kamera Belakang 3 (ID 3)</option>
                     <option value="4">Kamera Belakang 4 (ID 4)</option>
                   </select>
-                  <button class="btn" onclick="if(typeof loadCameras==='function')loadCameras()" style="padding:10px 12px" title="Refresh camera list">
+                  <button class="btn" onclick="if(typeof loadCameras==='function')loadCameras()" style="padding:12px 12px" title="Refresh camera list">
                     <i data-lucide="refresh-cw"></i>
                   </button>
                 </div>
-                <div id="wc-camera-loading-status" style="font-size:11px;color:var(--cyan);margin-top:6px;font-weight:500">Mendeteksi kamera HP...</div>
+                <div id="wc-camera-loading-status" style="font-size:11px;color:var(--cyan);margin-top:8px;font-weight:500">Mendeteksi kamera HP…</div>
               </div>
 
               <div class="dash-grid" style="margin-bottom:16px">
@@ -806,7 +803,7 @@
                   oninput="document.getElementById('wc-zoom-val').textContent=(this.value/10).toFixed(1)+'x'">
               </div>
 
-              <div class="control-group" style="display:flex;flex-wrap:wrap;gap:14px">
+              <div class="control-group" style="display:flex;flex-wrap:wrap;gap:16px">
                 <label class="qa-pill" style="cursor:pointer">
                   <input type="checkbox" id="wc-flip-horizontal"> Flip Horizontal
                 </label>
@@ -818,21 +815,21 @@
                 </label>
               </div>
 
-              <div class="cmd-box" style="margin-bottom:10px;border-color:rgba(139,92,246,0.35)">
-                <div style="font-size:10px;font-weight:700;color:#c4b5fd;margin-bottom:4px">URL PREVIEW STREAM (MJPEG)</div>
-                <code id="wc-stream-url">http://localhost:3000/api/webcam/preview.mjpg</code>
+              <div class="cmd-box" style="margin-bottom:12px;border-color:rgba(255,255,255,0.35)">
+                <div style="font-size:10px;font-weight:600;color:#c4b5fd;margin-bottom:4px">URL preview stream (MJPEG)</div>
+                <code id="wc-stream-url" class="js-port">http://localhost:3000/api/webcam/preview.mjpg</code>
               </div>
 
               <div class="cmd-box">
-                <div style="font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px">SCRCPY COMMAND</div>
-                <code id="wc-cmd-preview">scrcpy --video-source=camera ...</code>
+                <div style="font-size:10px;font-weight:600;color:var(--text-muted);margin-bottom:4px">Perintah scrcpy</div>
+                <code id="wc-cmd-preview">scrcpy --video-source=camera …</code>
               </div>
             </div>
           </div>
 
           <div class="launch-panel">
             <div style="display:flex;align-items:center;justify-content:space-between">
-              <div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px">
+              <div style="font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px">
                 <i data-lucide="video" style="width:16px;height:16px;color:#c084fc"></i> Live Webcam Preview
               </div>
               <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim)">
@@ -843,25 +840,25 @@
 
             <div id="wc-preview-container" style="display:none;border:1px solid var(--border-hi);border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;position:relative">
               <img id="wc-preview-img" src="" style="width:100%;height:100%;object-fit:contain" alt="Webcam Preview">
-              <div style="position:absolute;bottom:10px;left:10px;background:rgba(18,7,23,0.78);padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700;color:#fff;border:1px solid var(--border)">LIVE PREVIEW</div>
+              <div style="position:absolute;bottom:10px;left:10px;background:var(--surface-recess);padding:4px 12px;border-radius:999px;font-size:10px;font-weight:600;color:#fff;border:1px solid var(--border)">Live preview</div>
             </div>
 
             <!-- Windows DirectShow Cameras -->
             <div class="cmd-box">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                <span style="font-size:12px;font-weight:700;color:#fff;display:inline-flex;align-items:center;gap:6px"><i data-lucide="monitor" style="width:14px;height:14px;color:var(--cyan)"></i> Kamera Terdaftar di Windows</span>
-                <div style="display:flex;gap:6px">
+                <span style="font-size:12px;font-weight:600;color:#fff;display:inline-flex;align-items:center;gap:8px"><i data-lucide="monitor" style="width:14px;height:14px;color:var(--cyan)"></i> Kamera Terdaftar di Windows</span>
+                <div style="display:flex;gap:8px">
                   <button class="app-action-btn" onclick="uninstallDriver()" title="Uninstall Virtual Cam Driver"><i data-lucide="trash-2"></i></button>
                   <button class="app-action-btn" onclick="loadSystemDrivers();checkDriverStatus()" title="Refresh list"><i data-lucide="refresh-cw"></i></button>
                 </div>
               </div>
-              <div id="system-drivers-list" style="display:flex;flex-direction:column;gap:6px">
-                <div style="font-size:11px;color:var(--text-muted)">Mengecek kamera...</div>
+              <div id="system-drivers-list" style="display:flex;flex-direction:column;gap:8px">
+                <div style="font-size:11px;color:var(--text-muted)">Mengecek kamera…</div>
               </div>
             </div>
 
             <button class="btn-launch violet" id="btn-webcam-start" onclick="launchWebcam()">
-              <i data-lucide="camera"></i> START WEBCAM DESKTOP
+              <i data-lucide="camera"></i> Start webcam
             </button>
             <button class="btn-stop" id="btn-webcam-stop" onclick="stopWebcam()">
               <i data-lucide="square"></i> STOP WEBCAM
@@ -910,15 +907,15 @@
 
           <div class="card">
             <div class="card-title"><i data-lucide="power"></i> Reboot &amp; Power Menu</div>
-            <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;flex-direction:column;gap:12px">
               <button class="btn btn-full" onclick="rebootDevice('normal')"><i data-lucide="refresh-cw"></i> Reboot Normal</button>
-              <button class="btn btn-full" style="background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.45);color:#fcd34d" onclick="rebootDevice('recovery')"><i data-lucide="shield"></i> Reboot to Recovery</button>
-              <button class="btn btn-full" style="background:rgba(239,68,68,0.14);border-color:rgba(239,68,68,0.45);color:#fca5a5" onclick="rebootDevice('bootloader')"><i data-lucide="cpu"></i> Reboot to Fastboot</button>
+              <button class="btn btn-full" style="background:rgba(var(--orange-rgb), 0.14);border-color:rgba(var(--orange-rgb), 0.45);color:var(--orange)" onclick="rebootDevice('recovery')"><i data-lucide="shield"></i> Reboot to Recovery</button>
+              <button class="btn btn-full" style="background:rgba(var(--red-rgb), 0.14);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)" onclick="rebootDevice('bootloader')"><i data-lucide="cpu"></i> Reboot to Fastboot</button>
             </div>
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:18px">
+        <div class="card" style="margin-bottom:20px">
           <div class="card-title"><i data-lucide="gamepad-2"></i> Keyboard &amp; Media Controls</div>
           <div class="qa-grid">
             <button class="qa-btn" onclick="sendKey('KEYCODE_HOME')"><i data-lucide="home"></i> Home</button>
@@ -961,7 +958,7 @@
             <div class="section-title">RAM Cleaner &amp; Memory Inspector</div>
             <div class="section-sub">Lihat proses &amp; aplikasi apa saja yang memakan RAM HP kamu, lalu bersihkan secara aman atau mendalam</div>
           </div>
-          <button class="btn-glass" style="padding:9px 15px;font-size:12px" onclick="analyzeRam()">
+          <button class="btn-glass" style="padding:8px 16px;font-size:12px" onclick="analyzeRam()">
             <i data-lucide="refresh-cw"></i> Analisis Ulang RAM
           </button>
         </div>
@@ -969,29 +966,29 @@
         <!-- 4 Real Memory Stat Cards -->
         <div class="ram-stats-4">
           <div class="ram-stat-card">
-            <small>TOTAL RAM TERPASANG</small>
+            <small>Total RAM terpasang</small>
             <strong id="ram-an-total">—</strong>
             <span id="ram-an-used-pct">Terpakai —%</span>
           </div>
           <div class="ram-stat-card">
-            <small>TERPAKAI AKTIF</small>
+            <small>Terpakai aktif</small>
             <strong id="ram-an-used" style="color:var(--accent-hi)">—</strong>
             <span id="ram-an-user-vs-sys">App — · Sistem —</span>
           </div>
           <div class="ram-stat-card">
-            <small>TERSEDIA (AVAILABLE)</small>
+            <small>Tersedia</small>
             <strong id="ram-an-avail" style="color:var(--green)">—</strong>
             <span id="ram-an-free">Free murni —</span>
           </div>
           <div class="ram-stat-card">
-            <small>CACHE &amp; ZRAM SWAP</small>
+            <small>Cache &amp; zRAM swap</small>
             <strong id="ram-an-cache" style="color:var(--cyan)">—</strong>
             <span id="ram-an-swap">Swap —</span>
           </div>
         </div>
 
         <!-- Visual Breakdown + Clean Actions -->
-        <div class="card" style="margin-bottom:18px">
+        <div class="card" style="margin-bottom:20px">
           <div class="card-title" style="justify-content:space-between;flex-wrap:wrap">
             <span style="display:inline-flex;align-items:center;gap:8px"><i data-lucide="pie-chart"></i> Pembagian Penggunaan RAM</span>
             <span id="ram-fg-badge" class="mini-tag">Foreground: —</span>
@@ -1004,16 +1001,16 @@
             <div class="ram-seg seg-free" id="ram-seg-free" style="width:100%"></div>
           </div>
 
-          <div class="ram-legend" style="margin-bottom:14px">
+          <div class="ram-legend" style="margin-bottom:16px">
             <span class="ram-legend-item"><span class="ram-legend-dot" style="background:var(--accent-hi)"></span> Aplikasi User (<span id="ram-leg-user">—</span>)</span>
-            <span class="ram-legend-item"><span class="ram-legend-dot" style="background:#8b5cf6"></span> Sistem &amp; Native (<span id="ram-leg-sys">—</span>)</span>
+            <span class="ram-legend-item"><span class="ram-legend-dot" style="background:var(--text-muted)"></span> Sistem &amp; Native (<span id="ram-leg-sys">—</span>)</span>
             <span class="ram-legend-item"><span class="ram-legend-dot" style="background:var(--cyan)"></span> Cache Reclaimable (<span id="ram-leg-cache">—</span>)</span>
             <span class="ram-legend-item"><span class="ram-legend-dot" style="background:var(--green)"></span> Tersedia (<span id="ram-leg-free">—</span>)</span>
           </div>
 
-          <div id="ram-oom-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px"></div>
+          <div id="ram-oom-chips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></div>
 
-          <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
             <button class="btn-glass" id="btn-ram-smart" onclick="runRamClean('smart')">
               <i data-lucide="sparkles"></i> Smart Clean (Aman · Hapus Cache &amp; Background)
             </button>
@@ -1029,28 +1026,28 @@
         </div>
 
         <!-- Top RAM Consumers Process List -->
-        <div class="card" style="margin-bottom:18px">
+        <div class="card" style="margin-bottom:20px">
           <div class="card-title" style="justify-content:space-between;flex-wrap:wrap">
             <span style="display:inline-flex;align-items:center;gap:8px"><i data-lucide="activity"></i> Apa yang Memakan RAM HP Kamu? (Top Proses)</span>
             <span id="ram-proc-count" class="mini-tag">— proses</span>
           </div>
 
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
             <button class="filter-btn active" data-ram-filter="all" onclick="setRamFilter('all', this)">Semua Proses</button>
             <button class="filter-btn" data-ram-filter="user" onclick="setRamFilter('user', this)">Aplikasi User (Bisa Di-Stop)</button>
             <button class="filter-btn" data-ram-filter="system" onclick="setRamFilter('system', this)">Sistem &amp; Native</button>
-            <input type="text" class="app-search" id="ram-proc-search" placeholder="Cari nama proses / package..." oninput="renderRamProcesses()" style="flex:1;min-width:180px">
+            <input type="text" class="app-search" id="ram-proc-search" placeholder="Cari nama proses / package…" oninput="renderRamProcesses()" style="flex:1;min-width:180px">
           </div>
 
           <div id="ram-proc-list" class="app-list" style="max-height:52vh">
-            <div style="text-align:center;padding:34px;color:var(--text-muted)">
+            <div style="text-align:center;padding:36px;color:var(--text-muted)">
               Klik <strong>Analisis Ulang RAM</strong> untuk memindai semua aplikasi &amp; proses yang memakan RAM HP kamu.
             </div>
           </div>
         </div>
 
         <!-- Technical Honest Explanation -->
-        <div class="card" style="border-color:rgba(56,189,248,0.3);background:rgba(56,189,248,0.06)">
+        <div class="card" style="border-color:rgba(255,255,255,0.3);background:rgba(255,255,255,0.06)">
           <div style="display:flex;gap:12px;align-items:flex-start">
             <i data-lucide="info" style="color:var(--cyan);flex-shrink:0;margin-top:2px;width:18px;height:18px"></i>
             <div style="font-size:12px;color:var(--text-dim);line-height:1.7">
@@ -1146,22 +1143,22 @@
           <div class="fix-category-label"><i data-lucide="type"></i> Ukuran Font</div>
           <div class="fix-grid">
             <div class="fix-card" onclick="applyFix('font-small','Font Kecil')">
-              <div class="fix-icon" style="font-size:12px;font-weight:800">Aa</div>
+              <div class="fix-icon" style="font-size:12px;font-weight:600">Aa</div>
               <div class="fix-title">Font Kecil (0.85x)</div>
               <div class="fix-desc">Perkecil ukuran teks sistem</div>
             </div>
             <div class="fix-card" onclick="applyFix('font-normal','Font Normal')">
-              <div class="fix-icon" style="font-size:15px;font-weight:800">Aa</div>
+              <div class="fix-icon" style="font-size:15px;font-weight:600">Aa</div>
               <div class="fix-title">Font Normal (1.0x)</div>
               <div class="fix-desc">Reset ukuran teks ke default</div>
             </div>
             <div class="fix-card" onclick="applyFix('font-large','Font Besar')">
-              <div class="fix-icon" style="font-size:18px;font-weight:800">Aa</div>
+              <div class="fix-icon" style="font-size:18px;font-weight:600">Aa</div>
               <div class="fix-title">Font Besar (1.15x)</div>
               <div class="fix-desc">Perbesar ukuran teks sistem</div>
             </div>
             <div class="fix-card" onclick="applyFix('font-huge','Font Sangat Besar')">
-              <div class="fix-icon" style="font-size:21px;font-weight:800">Aa</div>
+              <div class="fix-icon" style="font-size:21px;font-weight:600">Aa</div>
               <div class="fix-title">Font Huge (1.3x)</div>
               <div class="fix-desc">Ukuran teks sangat besar</div>
             </div>
@@ -1232,7 +1229,7 @@
               <div class="fix-title">Force GC (Clean Memory)</div>
               <div class="fix-desc">Paksa sistem membebaskan memori RAM tidak terpakai</div>
             </div>
-            <div class="fix-card fix-danger" onclick="if(confirm('Ini akan menonaktifkan USB Debugging! Hubungan PC ke HP akan langsung putus. Lanjutkan?')) applyFix('usb-debug-off','Matikan USB Debugging')">
+            <div class="fix-card fix-danger" onclick="if(confirm('Ini akan menonaktifkan USB Debugging. Hubungan PC ke HP akan langsung putus. Lanjutkan?')) applyFix('usb-debug-off','Matikan USB Debugging')">
               <div class="fix-icon"><i data-lucide="usb"></i></div>
               <div class="fix-title">Disable USB Debugging</div>
               <div class="fix-desc">Matikan koneksi USB debug (butuh colok ulang)</div>
@@ -1282,11 +1279,11 @@
           </div>
         </div>
 
-        <div class="card" style="border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.08)">
+        <div class="card" style="border-color:rgba(var(--orange-rgb), 0.35);background:rgba(var(--orange-rgb), 0.08)">
           <div style="display:flex;gap:12px;align-items:flex-start">
             <i data-lucide="info" style="color:var(--orange);flex-shrink:0;margin-top:2px;width:18px;height:18px"></i>
             <div>
-              <div style="font-size:13px;font-weight:700;color:#fcd34d;margin-bottom:4px">Catatan Penting</div>
+              <div style="font-size:13px;font-weight:600;color:var(--orange);margin-bottom:4px">Catatan Penting</div>
               <div style="font-size:12px;color:var(--text-dim);line-height:1.7">
                 • <strong>Fingerprint &amp; Gyroscope</strong> tidak bisa di-toggle via ADB tanpa root (limitasi hardware Android).<br>
                 • <strong>Auto-Rotate ON</strong> menggunakan sensor accelerometer/gyroscope untuk fitur rotasi layar.<br>
@@ -1312,11 +1309,11 @@
           <button class="filter-btn active" onclick="loadApps('user',this)">User Apps</button>
           <button class="filter-btn" onclick="loadApps('system',this)">System Apps</button>
           <button class="filter-btn" onclick="loadApps('all',this)">Semua</button>
-          <input type="text" class="app-search" id="app-search" placeholder="Cari package name..." oninput="filterApps(this.value)" style="flex:1;min-width:200px">
-          <button class="btn" onclick="refreshApps()" style="padding:9px 14px"><i data-lucide="refresh-cw"></i></button>
+          <input type="text" class="app-search" id="app-search" placeholder="Cari package name…" oninput="filterApps(this.value)" style="flex:1;min-width:200px">
+          <button class="btn" onclick="refreshApps()" style="padding:8px 16px"><i data-lucide="refresh-cw"></i></button>
         </div>
 
-        <div id="app-count" style="font-size:12px;color:var(--text-muted);margin-bottom:10px"></div>
+        <div id="app-count" style="font-size:12px;color:var(--text-muted);margin-bottom:12px"></div>
         <div class="app-list" id="app-list">
           <div style="text-align:center;padding:40px;color:var(--text-muted)">
             <p>Pilih filter di atas untuk memuat daftar aplikasi</p>
@@ -1336,13 +1333,13 @@
         </div>
 
         <div class="toolbar-glass">
-          <button class="btn" id="btn-fm-back" onclick="navigateBack()" style="padding:9px 12px" title="Kembali"><i data-lucide="arrow-left"></i></button>
-          <div id="fm-breadcrumb" style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--text);background:var(--surface-recess);padding:9px 14px;border-radius:11px;border:1px solid var(--border)">/sdcard</div>
+          <button class="btn" id="btn-fm-back" onclick="navigateBack()" style="padding:8px 12px" title="Kembali"><i data-lucide="arrow-left"></i></button>
+          <div id="fm-breadcrumb" style="flex:1;font-family:var(--font-mono);font-size:12.5px;color:var(--text);background:var(--surface-recess);padding:8px 16px;border-radius:11px;border:1px solid var(--border)">/sdcard</div>
           <div style="display:flex;gap:4px;background:var(--surface-recess);padding:3px;border-radius:999px;border:1px solid var(--border)">
             <button class="fm-view-btn active" id="btn-fm-list" onclick="setFileViewMode('list')" title="List View"><i data-lucide="list"></i></button>
             <button class="fm-view-btn" id="btn-fm-grid" onclick="setFileViewMode('grid')" title="Gallery Grid View"><i data-lucide="layout-grid"></i></button>
           </div>
-          <button class="btn" onclick="refreshFiles()" style="padding:9px 12px" title="Refresh"><i data-lucide="refresh-cw"></i></button>
+          <button class="btn" onclick="refreshFiles()" style="padding:8px 12px" title="Refresh"><i data-lucide="refresh-cw"></i></button>
         </div>
 
         <div class="qa-strip">
@@ -1356,7 +1353,7 @@
         <div id="file-list" class="app-list">
           <div style="text-align:center;padding:40px;color:var(--text-muted)">
             <div class="loading" style="margin:0 auto 12px"></div>
-            <p>Memuat file...</p>
+            <p>Memuat file…</p>
           </div>
         </div>
       </section>
@@ -1381,8 +1378,8 @@
             <option value="*:E">Error only</option>
           </select>
           <input type="text" class="input-field" id="logcat-filter-tag" placeholder="Filter tag (misal: ActivityManager)" style="flex:1;min-width:180px">
-          <button class="btn-crimson" style="padding:9px 16px;font-size:12.5px" id="btn-logcat-toggle" onclick="toggleLogcat()"><i data-lucide="play"></i> Start</button>
-          <button class="btn" onclick="clearLogcat()" style="background:rgba(239,68,68,0.16);border-color:rgba(239,68,68,0.45);color:#fca5a5"><i data-lucide="trash-2"></i> Clear</button>
+          <button class="btn-crimson" style="padding:8px 16px;font-size:12.5px" id="btn-logcat-toggle" onclick="toggleLogcat()"><i data-lucide="play"></i> Start</button>
+          <button class="btn" onclick="clearLogcat()" style="background:rgba(var(--red-rgb), 0.16);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)"><i data-lucide="trash-2"></i> Clear</button>
           <button class="btn" onclick="downloadLog()" title="Export Log"><i data-lucide="download"></i> Export</button>
         </div>
 
@@ -1397,7 +1394,7 @@
             <div id="logcat-status" style="margin-left:auto;font-size:11.5px;font-weight:600;color:var(--text-muted)">● Stopped</div>
           </div>
           <div class="terminal-output" id="logcat-output" style="font-size:11.5px">
-            <div class="term-line info">Klik "Start" untuk mulai monitoring logcat...</div>
+            <div class="term-line info">Klik "Start" untuk mulai monitoring logcat…</div>
           </div>
         </div>
       </section>
@@ -1412,25 +1409,25 @@
             <div class="section-sub">Hubungkan HP via USB, pindah ke Wi-Fi 1-klik, atau pairing Android 11+ tanpa kabel</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn-glass" style="padding:9px 14px;font-size:12px" onclick="discoverMdnsDevices()">
+            <button class="btn-glass" style="padding:8px 16px;font-size:12px" onclick="discoverMdnsDevices()">
               <i data-lucide="radar"></i> Scan Wi-Fi (mDNS)
             </button>
-            <button class="btn" style="padding:9px 14px;font-size:12px" onclick="restartAdbServer()">
+            <button class="btn" style="padding:8px 16px;font-size:12px" onclick="restartAdbServer()">
               <i data-lucide="refresh-cw"></i> Restart ADB
             </button>
           </div>
         </div>
 
         <!-- 1. Live Detected Devices (USB + Wi-Fi + Unauthorized/Offline guidance) -->
-        <div class="card" style="margin-bottom:18px">
+        <div class="card" style="margin-bottom:20px">
           <div class="card-title" style="justify-content:space-between">
             <span style="display:inline-flex;align-items:center;gap:8px">
               <i data-lucide="smartphone"></i> Perangkat Terdeteksi (Real-Time)
             </span>
-            <span id="connect-device-summary" class="mini-tag">Memindai...</span>
+            <span id="connect-device-summary" class="mini-tag">Memindai…</span>
           </div>
           <div id="connect-detected-list" class="connect-devices-grid">
-            <div style="font-size:12.5px;color:var(--text-muted);padding:10px 4px">Memindai perangkat USB &amp; Wi-Fi...</div>
+            <div style="font-size:12.5px;color:var(--text-muted);padding:12px 4px">Memindai perangkat USB &amp; Wi-Fi…</div>
           </div>
         </div>
 
@@ -1471,7 +1468,7 @@
               </p>
 
               <div id="usb-switch-status" class="cmd-box" style="margin-bottom:16px">
-                <div style="font-size:11.5px;color:var(--text-muted)">Status USB: menunggu perangkat USB terdeteksi...</div>
+                <div style="font-size:11.5px;color:var(--text-muted)">Status USB: menunggu perangkat USB terdeteksi…</div>
               </div>
 
               <button class="btn-crimson" id="btn-auto-switch-wifi" style="width:100%" onclick="autoSwitchUsbToWifi()">
@@ -1486,9 +1483,9 @@
                 <div class="step-row" id="sw-step-2"><span class="step-num">2</span><span>Aktifkan ADB TCP/IP port 5555 &amp; baca IP Wi-Fi HP</span></div>
                 <div class="step-row" id="sw-step-3"><span class="step-num">3</span><span>Hubungkan ADB Wi-Fi otomatis — setelah ini kabel USB aman dicabut</span></div>
               </div>
-              <div id="wireless-ip-result" style="margin-top:14px;display:none">
-                <div style="background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.4);border-radius:12px;padding:12px;font-family:'Fira Code',monospace;font-size:12.5px">
-                  Terhubung Wi-Fi: <strong id="wireless-ip-text" style="color:#86efac">—</strong>
+              <div id="wireless-ip-result" style="margin-top:16px;display:none">
+                <div style="background:rgba(var(--green-rgb), 0.14);border:1px solid rgba(var(--green-rgb), 0.4);border-radius:12px;padding:12px;font-family:var(--font-mono);font-size:12.5px">
+                  Terhubung Wi-Fi: <strong id="wireless-ip-text" style="color:var(--green)">—</strong>
                 </div>
               </div>
             </div>
@@ -1502,9 +1499,9 @@
               <div class="card-title"><i data-lucide="key-round"></i> Pairing Kode 6 Digit (Tanpa Kabel USB)</div>
 
               <!-- Auto-discovered mDNS targets -->
-              <div class="cmd-box" style="margin-bottom:14px">
+              <div class="cmd-box" style="margin-bottom:16px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                  <span style="font-size:11px;font-weight:700;color:var(--cyan);letter-spacing:0.5px">PERANGKAT TERDETEKSI DI WI-FI (mDNS)</span>
+                  <span style="font-size:11px;font-weight:600;color:var(--cyan);letter-spacing:0">Perangkat terdeteksi di Wi-Fi (mDNS)</span>
                   <button class="app-action-btn" onclick="discoverMdnsDevices()"><i data-lucide="refresh-cw"></i> Scan</button>
                 </div>
                 <div id="mdns-discovered-list" class="mdns-chip-list">
@@ -1518,7 +1515,7 @@
               </div>
               <div class="input-group">
                 <label class="input-label">Kode Pairing (6 Digit)</label>
-                <input type="text" class="input-field" id="pair-code" placeholder="Contoh: 482910" maxlength="6" style="letter-spacing:4px;font-weight:700;font-size:15px">
+                <input type="text" class="input-field" id="pair-code" placeholder="Contoh: 482910" maxlength="6" style="letter-spacing:4px;font-weight:600;font-size:15px">
               </div>
               <button class="btn-crimson" id="btn-pair-connect" style="width:100%" onclick="pairWirelessDevice()">
                 <i data-lucide="link"></i> Pair &amp; Hubungkan Otomatis
@@ -1530,7 +1527,7 @@
               <div class="step-tracker">
                 <div class="step-row"><span class="step-num">1</span><span>Di HP, buka <strong>Settings → Developer Options → Wireless Debugging</strong> lalu aktifkan.</span></div>
                 <div class="step-row"><span class="step-num">2</span><span>Ketuk <strong>Pair device with pairing code</strong> — layar HP akan menampilkan <strong>IP:Port</strong> dan <strong>6 digit kode</strong>.</span></div>
-                <div class="step-row"><span class="step-num">3</span><span>Klik <strong>Scan</strong> di samping (atau ketik IP:Port &amp; kode 6 digit), lalu tekan <strong>Pair &amp; Hubungkan</strong>. ScrcpyHub akan otomatis mendeteksi port connect HP kamu!</span></div>
+                <div class="step-row"><span class="step-num">3</span><span>Klik <strong>Scan</strong> di samping (atau ketik IP:Port &amp; kode 6 digit), lalu tekan <strong>Pair &amp; Hubungkan</strong>. ScrcpyHub akan otomatis mendeteksi port connect HP kamu</span></div>
               </div>
             </div>
           </div>
@@ -1541,7 +1538,7 @@
           <div class="wireless-grid">
             <div class="card">
               <div class="card-title"><i data-lucide="plug"></i> Quick Connect IP / Port</div>
-              <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">
+              <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px">
                 Cukup ketik <code>192.168.1.14</code> (otomatis port 5555) atau lengkapi port seperti <code>192.168.1.14:41235</code>.
               </p>
               <div class="input-group">
@@ -1549,9 +1546,9 @@
                 <input type="text" class="input-field" id="connect-ip" placeholder="192.168.1.14 atau 192.168.1.14:41235" onkeydown="if(event.key==='Enter')connectWireless()">
               </div>
               <input type="hidden" id="connect-port" value="5555">
-              <div style="display:flex;gap:10px">
+              <div style="display:flex;gap:12px">
                 <button class="btn-crimson" style="flex:1" onclick="connectWireless()"><i data-lucide="plug"></i> Connect</button>
-                <button class="btn" onclick="disconnectWireless()" style="background:rgba(239,68,68,0.16);border-color:rgba(239,68,68,0.45);color:#fca5a5" title="Putuskan semua Wi-Fi ADB"><i data-lucide="unplug"></i> Disconnect All</button>
+                <button class="btn" onclick="disconnectWireless()" style="background:rgba(var(--red-rgb), 0.16);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)" title="Putuskan semua Wi-Fi ADB"><i data-lucide="unplug"></i> Disconnect All</button>
               </div>
             </div>
 
@@ -1603,14 +1600,14 @@
             </div>
             <div class="terminal-title" id="term-device-title">adb shell</div>
             <button class="app-action-btn" style="margin-left:auto" onclick="clearTerminal()">Clear</button>
-            <button class="btn" style="padding:5px 12px;font-size:11.5px" id="term-connect-btn" onclick="toggleTerminal()">Connect</button>
+            <button class="btn" style="padding:4px 12px;font-size:11.5px" id="term-connect-btn" onclick="toggleTerminal()">Connect</button>
           </div>
           <div class="terminal-output" id="terminal-output">
             <div class="term-line info">ScrcpyHub Shell — klik "Connect" untuk memulai sesi ADB Shell</div>
           </div>
           <div class="terminal-input-row">
             <span class="term-prompt">shell $</span>
-            <input type="text" class="terminal-input" id="terminal-input" placeholder="Ketik perintah ADB shell..." onkeydown="handleTermInput(event)">
+            <input type="text" class="terminal-input" id="terminal-input" placeholder="Ketik perintah ADB shell…" onkeydown="handleTermInput(event)">
           </div>
         </div>
       </section>
@@ -1622,16 +1619,23 @@
         <div class="section-header">
           <div>
             <div class="section-title">Settings</div>
-            <div class="section-sub">Konfigurasi tampilan Monochrome Bento Studio, refresh interval, driver, dan ADB server</div>
+            <div class="section-sub">Konfigurasi tema, warna aksen, refresh interval, driver, dan ADB server</div>
           </div>
         </div>
 
         <div class="dash-grid">
           <div class="card">
             <div class="card-title"><i data-lucide="sparkles"></i> Tampilan &amp; Accent Color</div>
+            <div class="control-group">
+              <label class="input-label" for="theme-select">Tema</label>
+              <select class="input-field" id="theme-select" onchange="applyTheme(this.value)">
+                <option value="dark">Monochrome Bento (default)</option>
+                <option value="konter">Konter HP (tema lama ScrcpyHub)</option>
+              </select>
+            </div>
             <div class="control-group" style="margin-bottom:0">
-              <label class="input-label">Pilih Warna Aksen (Tactile Surface)</label>
-              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px" id="color-swatches">
+              <label class="input-label">Warna aksen (tema Monochrome)</label>
+              <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px" id="color-swatches">
                 <div class="color-swatch active" data-color="#f4f4f5" style="background:#f4f4f5" title="Chalk White (Default)"></div>
                 <div class="color-swatch" data-color="#d4d4d8" style="background:#d4d4d8" title="Brushed Aluminum"></div>
                 <div class="color-swatch" data-color="#e7e5e4" style="background:#e7e5e4" title="Warm Stone"></div>
@@ -1654,21 +1658,21 @@
 
           <div class="card">
             <div class="card-title"><i data-lucide="info"></i> Informasi Aplikasi</div>
-            <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--text-muted)">
-              <div style="display:flex;justify-content:space-between"><span>Versi ScrcpyHub</span><span style="color:var(--text);font-weight:700">v3.0 Monochrome Bento</span></div>
+            <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;color:var(--text-muted)">
+              <div style="display:flex;justify-content:space-between"><span>Versi ScrcpyHub</span><span style="color:var(--text);font-weight:600">v3.0</span></div>
               <div style="display:flex;justify-content:space-between"><span>Versi scrcpy</span><span style="color:var(--cyan);font-weight:600">3.3.4</span></div>
-              <div style="display:flex;justify-content:space-between"><span>Server Port</span><span style="color:#86efac;font-weight:600">3000</span></div>
-              <div style="display:flex;justify-content:space-between"><span>ADB Path</span><span style="color:var(--text-dim);font-family:'JetBrains Mono',monospace;font-size:11.5px">bin/scrcpy/adb.exe</span></div>
+              <div style="display:flex;justify-content:space-between"><span>Server port</span><span class="js-port" style="color:var(--text);font-weight:600">3000</span></div>
+              <div style="display:flex;justify-content:space-between"><span>ADB Path</span><span style="color:var(--text-dim);font-family:var(--font-mono);font-size:11.5px">bin/scrcpy/adb.exe</span></div>
             </div>
           </div>
 
           <div class="card">
             <div class="card-title"><i data-lucide="camera"></i> ScrcpyHub Virtual Camera Setup</div>
-            <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;flex-direction:column;gap:12px">
               <button class="btn btn-full success" onclick="registerWebcamDriver('install')">
                 <i data-lucide="shield-check"></i> Register ScrcpyHub Webcam
               </button>
-              <button class="btn btn-full" style="background:rgba(239,68,68,0.14);border-color:rgba(239,68,68,0.45);color:#fca5a5" onclick="registerWebcamDriver('uninstall')">
+              <button class="btn btn-full" style="background:rgba(var(--red-rgb), 0.14);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)" onclick="registerWebcamDriver('uninstall')">
                 <i data-lucide="trash-2"></i> Unregister ScrcpyHub Webcam
               </button>
               <p style="font-size:11px;color:var(--text-muted)">
@@ -1679,14 +1683,14 @@
 
           <div class="card">
             <div class="card-title"><i data-lucide="terminal"></i> ADB Server Commands</div>
-            <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;flex-direction:column;gap:12px">
               <button class="btn btn-full" onclick="api('/api/devices').then(d=>toast(d.devices.length+' device(s) terhubung','info'))">
                 <i data-lucide="search"></i> Scan Devices
               </button>
               <button class="btn btn-full" onclick="api('/api/wireless/enable','POST').then(d=>toast('ADB Wireless enabled','success'))">
                 <i data-lucide="wifi"></i> Enable ADB Wireless
               </button>
-              <button class="btn btn-full" style="background:rgba(239,68,68,0.14);border-color:rgba(239,68,68,0.45);color:#fca5a5"
+              <button class="btn btn-full" style="background:rgba(var(--red-rgb), 0.14);border-color:rgba(var(--red-rgb), 0.45);color:var(--red)"
                 onclick="if(confirm('Kill ADB server?'))api('/api/adb/kill','POST').catch(()=>toast('ADB server stop requested','info'))">
                 <i data-lucide="x-circle"></i> Kill ADB Server
               </button>
@@ -1703,14 +1707,14 @@
 <div id="file-preview-modal" class="preview-lightbox" onclick="if(event.target===this)closeFilePreview()">
   <div class="preview-dialog">
     <div class="preview-topbar">
-      <div style="min-width:0;display:flex;align-items:center;gap:10px">
+      <div style="min-width:0;display:flex;align-items:center;gap:12px">
         <span class="bento-pill-tag" id="preview-counter">1 / 1</span>
         <strong id="preview-filename" style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Preview</strong>
-        <span id="preview-size" style="font-size:11.5px;color:var(--text-muted);font-family:'JetBrains Mono',monospace"></span>
+        <span id="preview-size" style="font-size:11.5px;color:var(--text-muted);font-family:var(--font-mono)"></span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-        <button class="btn-glass" style="padding:7px 13px;font-size:12px" id="preview-btn-dl" onclick="previewDownloadCurrent()"><i data-lucide="download"></i> Download</button>
-        <button class="app-action-btn danger" style="padding:7px 12px;font-size:12px" id="preview-btn-del" onclick="previewDeleteCurrent()">Delete</button>
+        <button class="btn-glass" style="padding:8px 12px;font-size:12px" id="preview-btn-dl" onclick="previewDownloadCurrent()"><i data-lucide="download"></i> Download</button>
+        <button class="app-action-btn danger" style="padding:8px 12px;font-size:12px" id="preview-btn-del" onclick="previewDeleteCurrent()">Delete</button>
         <button class="topbar-icon-btn" onclick="closeFilePreview()" title="Tutup (Esc)"><i data-lucide="x"></i></button>
       </div>
     </div>

@@ -1,0 +1,117 @@
+/* ScrcpyHub theme "Konter HP": the hub's own look before the restructure, carried
+   onto the new pages. An Indonesian phone-repair counter: warm lamp-lit dark, the
+   orange #f0904a, counter-sign headings, label-maker tape, keycap hardware keys.
+   Big Shoulders Display = shop signage, Barlow = road signs and plates,
+   Barlow Condensed = label printer, Fira Code = real code only.
+   Picked in Settings; html[data-theme="konter"] turns it on. Fonts load only then. */
+
+html[data-theme="konter"] {
+  /* warm ramp, lifted off near-black */
+  --bg:             #181614;
+  --shell:          #131210;
+  --surface:        #1f1d1a;
+  --surface-hover:  #24221e;
+  --surface-2:      #2a2723;
+  --surface-3:      #36322d;
+  --surface-recess: #131210;
+
+  /* one accent, the orange; the Monochrome swatches don't apply here */
+  --accent:         #f0904a;
+  --accent-hi:      #f39f62;
+  --accent-rgb:     240, 144, 74;
+  --accent-ink:     #1c1006;
+
+  /* label-maker tape */
+  --tape:           #e9e0cf;
+  --tape-ink:       #2a241c;
+
+  --border:         rgba(239, 233, 222, 0.08);
+  --border-hi:      rgba(239, 233, 222, 0.16);
+  --border-strong:  rgba(239, 233, 222, 0.28);
+  --glass-blur:     none;
+  --glass-shadow:   inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-sheen:    none;
+
+  --text:           #efe9de;
+  --text-dim:       #b0a899;
+  --text-muted:     #8f887c;
+
+  /* semantic, toned */
+  --green:          #4cc38a;
+  --red:            #e5484d;
+  --orange:         #e0a458;
+  --cyan:           #d8cfbf;
+  --violet:         #c9c0b1;
+  --green-rgb:      76, 195, 138;
+  --red-rgb:        229, 72, 77;
+  --orange-rgb:     224, 164, 88;
+
+  --r-shell:        18px;
+  --r-tile:         14px;
+  --r-inner:        8px;
+  --r-ctrl:         8px;
+  --r-pill:         6px;
+
+  --font-ui:        'Barlow', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono:      'Fira Code', 'Cascadia Mono', Consolas, monospace;
+  --display:        'Big Shoulders Display', 'Barlow Condensed', 'Segoe UI', sans-serif;
+  --condensed:      'Barlow Condensed', 'Barlow', 'Segoe UI', sans-serif;
+
+  --ease:           cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--bg);
+}
+
+html[data-theme="konter"] .ambient-bg { display: none; }
+html[data-theme="konter"] body { font-size: 14px; line-height: 20px; }
+
+/* counter-sign headings (800 on purpose: shop signage is heavy) */
+html[data-theme="konter"] .section-title { font-family: var(--display); font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: 0.005em; }
+html[data-theme="konter"] .section-sub { font-size: 14px; color: var(--text-dim); }
+html[data-theme="konter"] .hero-title { font-family: var(--display); font-weight: 700; letter-spacing: 0.01em; }
+html[data-theme="konter"] .card-title { font-size: 15px; line-height: 20px; }
+html[data-theme="konter"] .bento-device-clock { font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+
+/* selection: raised surface, orange icon; the orange fill stays for primary actions */
+html[data-theme="konter"] .nav-item.active { background: var(--surface-2); border-color: var(--border-hi); color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+html[data-theme="konter"] .nav-item.active svg { color: var(--accent); }
+html[data-theme="konter"] .telemetry-row.is-highlighted { box-shadow: none; }
+
+/* logo: the tape-tag mark in the brand badge */
+html[data-theme="konter"] .brand-badge { background: url('/brand/logo-small.svg') center / 30px no-repeat var(--surface-2); }
+html[data-theme="konter"] .brand-badge svg { display: none; }
+
+/* the drawn phone: warm body, dark glass */
+html[data-theme="konter"] .bento-device-wire { background: linear-gradient(180deg, #34302b, #24211d); border-color: rgba(239, 233, 222, 0.10); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(10, 9, 8, 0.4); }
+
+/* label-maker tape on labels */
+html[data-theme="konter"] .telemetry-head h3,
+html[data-theme="konter"] .fix-category-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  background: var(--tape);
+  color: var(--tape-ink);
+  font-family: var(--condensed);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(10, 9, 8, 0.35);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 50%, 100% 100%, 0 100%, 4px 50%);
+}
+html[data-theme="konter"] .fix-category-label svg { color: var(--tape-ink); }
+
+/* signature: Android hardware keys as keycaps */
+html[data-theme="konter"] .qa-grid:has(> [onclick^="sendKey"]) .qa-btn {
+  height: 44px;
+  justify-content: center;
+  color: var(--text);
+  background: linear-gradient(180deg, #2f2b27, #27241f);
+  border: 1px solid rgba(239, 233, 222, 0.10);
+  border-bottom: 3px solid #0e0d0b;
+  border-radius: var(--r-ctrl);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+html[data-theme="konter"] .qa-grid:has(> [onclick^="sendKey"]) .qa-btn:hover { background: linear-gradient(180deg, #36322d, #2c2824); }
+html[data-theme="konter"] .qa-grid:has(> [onclick^="sendKey"]) .qa-btn:active { transform: translateY(2px); border-bottom-width: 1px; margin-bottom: 2px; }
