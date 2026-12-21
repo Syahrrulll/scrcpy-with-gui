@@ -1719,17 +1719,18 @@ async function loadSettings() {
   } catch {}
 }
 
-const THEMES = ['dark', 'bench'];
+const THEMES = ['dark', 'konter'];
 const DEFAULT_ACCENT = '#f4f4f5';
-const BENCH_FONTS = 'https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap';
-// Accent swatches tint the Monochrome theme only; Bench keeps its own bone white and Kapton amber
+const THEME_FONTS = 'https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&family=Fira+Code:wght@400;500&display=swap';
+// Accent swatches tint the Monochrome theme only; Konter HP keeps its own orange
 function applyTheme(theme, save = true, accent = currentAccent) {
   const t = THEMES.includes(theme) ? theme : 'dark';
   document.documentElement.dataset.theme = t;
   localStorage.setItem('hubTheme', t);
-  if (t === 'bench' && !document.getElementById('bench-fonts')) {
-    document.head.insertAdjacentHTML('beforeend', `<link id="bench-fonts" rel="stylesheet" href="${BENCH_FONTS}">`);
+  if (t === 'konter' && !document.getElementById('theme-fonts')) {
+    document.head.insertAdjacentHTML('beforeend', `<link id="theme-fonts" rel="stylesheet" href="${THEME_FONTS}">`);
   }
+  document.querySelector('link[rel=icon]').href = t === 'konter' ? '/favicon.ico' : '/favicon.svg';
   const select = document.getElementById('theme-select');
   if (select) select.value = t;
   ['--accent', '--accent-hi', '--accent-rgb', '--accent-ink'].forEach(p => document.documentElement.style.removeProperty(p));
@@ -1743,7 +1744,7 @@ function applyAccentColor(color, save = true) {
   currentAccent = safeColor;
   document.querySelectorAll('.color-swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.color === safeColor));
   if (save) api('/api/settings', 'POST', { accentColor: safeColor }).catch(()=>{});
-  if (document.documentElement.dataset.theme === 'bench') return; // saved for Monochrome, not shown in Bench
+  if (document.documentElement.dataset.theme === 'konter') return; // saved for Monochrome, not shown in Konter HP
   const hex = safeColor.replace('#', '');
   const r = parseInt(hex.substring(0, 2), 16);
   const g = parseInt(hex.substring(2, 4), 16);

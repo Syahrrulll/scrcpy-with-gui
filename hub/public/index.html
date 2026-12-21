@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#0b0b0d">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/theme-bench.css">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('hubTheme') || 'dark'; if (document.documentElement.dataset.theme === 'bench') document.write('<link id="bench-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap">'); // before first paint, no flash; Bench fonts only when used</script>
+  <link rel="stylesheet" href="/css/theme-konter.css">
+  <script>(function () { const t = localStorage.getItem('hubTheme') || 'dark'; document.documentElement.dataset.theme = t; if (t === 'konter') { document.write('<link id="theme-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&family=Fira+Code:wght@400;500&display=swap">'); document.querySelector('link[rel=icon]').href = '/favicon.ico'; } })(); // before first paint; theme fonts only when used</script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
 </head>
 <body>
@@ -1630,7 +1630,7 @@
               <label class="input-label" for="theme-select">Tema</label>
               <select class="input-field" id="theme-select" onchange="applyTheme(this.value)">
                 <option value="dark">Monochrome Bento (default)</option>
-                <option value="bench">Bench: meja servis HP</option>
+                <option value="konter">Konter HP (tema lama ScrcpyHub)</option>
               </select>
             </div>
             <div class="control-group" style="margin-bottom:0">
